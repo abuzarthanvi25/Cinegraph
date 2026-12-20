@@ -147,11 +147,11 @@ MongoDB is the source of truth for entity data. Neo4j stores only IDs and the mi
 | Data                   | MongoDB                         | Neo4j                          |
 |------------------------|---------------------------------|--------------------------------|
 | Registered user        | `users` (full account, role)    | `(:User {id, username})`       |
-| Movie                  | `movies` (+ embedded credits, topTags, ratingStats) | `(:Movie {id, title, year})` |
+| Movie                  | `movies` (+ embedded movieRoles, topTags, ratingStats) | `(:Movie {id, title, year})` |
 | Person                 | `people` (+ embedded knownFor)  | `(:Person {id, name})`         |
-| Credit                 | `movies.credits[]`              | `[:ACTED_IN]` / `[:DIRECTED]`  |
-| Rating                 | `ratings` (copies title, genres) | `[:RATED {rating}]` from User or Viewer |
-| MovieLens viewer       | `ratings.raterId` only          | `(:Viewer {id})`, only raters with ≥ 100 ratings |
+| MovieRole              | `movies.movieRoles[]`           | `[:ACTED_IN]` / `[:DIRECTED]`  |
+| Rating                 | `ratings` (copies title, genres) | `[:RATED {rating}]` from User or HistoricalViewer |
+| HistoricalViewer       | `ratings.raterId` (`ml:<id>`) only | `(:HistoricalViewer {id})`, only raters with ≥ 100 ratings |
 | Watchlist              | n/a                             | `(:User)-[:WATCHLISTED]->(:Movie)` (Neo4j only) |
 | Failed Neo4j writes    | `pending_sync`                  | n/a                            |
 

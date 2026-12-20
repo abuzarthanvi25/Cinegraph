@@ -43,7 +43,7 @@ Everyone logs in on the same page; there is no separate analyst/admin registrati
 
 | ID | Feature | Actor | DB |
 |---|---|---|---|
-| F1 | Browse catalogue: search/filter movies, movie page (credits, tags, rating stats), person page | Guest | Mongo |
+| F1 | Browse catalogue: search/filter movies, movie page (cast and crew, tags, rating stats), person page | Guest | Mongo |
 | F2 | Viewers also liked (G1) | Guest | Neo4j |
 | F3 | Account: register, log in, edit, delete | User | Both |
 | F4 | Watchlist: add, remove, list | User | Neo4j |
@@ -67,7 +67,7 @@ Real data from two providers (variety: CSV + gzipped TSV, different grains). Abo
 
 | File | Columns | Used for |
 |---|---|---|
-| ratings.csv | userId, movieId, rating, timestamp | ratings, rating stats, Viewer graph edges |
+| ratings.csv | userId, movieId, rating, timestamp | ratings, rating stats, HistoricalViewer graph edges |
 | tags.csv | userId, movieId, tag, timestamp | top 5 tags per movie |
 | movies.csv | movieId, title, genres (`\|`-separated) | movies |
 | links.csv | movieId, imdbId, tmdbId | key to IMDb (`tt` + imdbId zero-padded to 7 digits = `tconst`) |
@@ -78,24 +78,28 @@ Real data from two providers (variety: CSV + gzipped TSV, different grains). Abo
 |---|---|
 | title.basics | release year (`startYear`, fallback: year in MovieLens title), runtime |
 | title.ratings | imdbRating, imdbVotes (market awareness, query C) |
-| title.principals | credits: actor/actress → ACTOR, director → DIRECTOR; first 10 actors by `ordering`, at most 4 directors |
+| title.principals | movie roles: actor/actress → ACTOR, director → DIRECTOR (`roleType`); `ordering` → `billingOrder`; first 10 actors, at most 4 directors |
 | name.basics | person name, birth/death year |
 
-**ETL (once, in `databases/`):** link keys → movies (+ IMDb fields) → top 5 tags → sample **15,000 users** (fixed seed) and keep all their ratings (~2.4M), copying title and genres into each rating and accumulating `ratingStats` → credits and people (`actedCount`, `directedCount`, `knownFor` = 5 most-voted credited movies) → graph. Neo4j gets **Viewer nodes only for sampled raters with ≥ 100 ratings**, plus ~200 synthetic test users. Batches: `insertMany`/`bulkWrite` and Cypher `UNWIND` + `MERGE`. Parse IMDb TSV by splitting on tabs (no CSV quoting).
+**ETL (once, in `databases/`):** link keys → movies (+ IMDb fields) → top 5 tags → sample **15,000 users** (fixed seed) and keep all their ratings (~2.4M), copying title and genres into each rating and accumulating `ratingStats` → movie roles and people (`actedCount`, `directedCount`, `knownFor` = 5 most-voted credited movies) → graph. Neo4j gets **HistoricalViewer nodes only for sampled raters with ≥ 100 ratings**, plus ~200 synthetic test users. Batches: `insertMany`/`bulkWrite` and Cypher `UNWIND` + `MERGE`. Parse IMDb TSV by splitting on tabs (no CSV quoting).
 
 **Velocity:** IMDb ratings/votes reloaded by the Admin (endpoint 29); users change ratings and watchlists live. MovieLens is a fixed snapshot.
 
 ---
 
-## 4. Domain model (UML, slide 10)
+## 4. Domain model (final UML, slide 10)
 
-- *Registered User* (abstract: userId, username, passwordHash, registrationDate) → User, Analyst, Admin `{disjoint, complete}`
-- *Rater* (abstract) ← *Registered User*, Viewer (viewerId) `{disjoint, complete}`. A rating comes from an app user **or** a MovieLens viewer, never both.
-- Rating (rating, ratedAt) `{one per rater and movie}`; Rater 1 — 0..* Rating 0..* — 1 Movie
-- Movie (movieId, imdbId, title, releaseYear, runtimeMinutes, genres[], imdbRating, imdbVotes) composes RatingStats (count, avg), 0..5 TagCount (tag, count), 0..14 Credit
-- Credit (role ACTOR|DIRECTOR, billing, characters[]) 0..* — 1 Person. One row of `title.principals`; acting and directing the same film = two credits.
-- Person (personId, name, birthYear, deathYear, actedCount, directedCount) composes 0..5 KnownFor (movieId, title)
-- Registered User 0..* — watchlists — 0..* Movie
+- **RegisteredUser** (userId, username, passwordHash, registrationDate, role: `UserRole`). `UserRole` = USER | ANALYST | ADMIN (no role subclasses).
+- **HistoricalViewer** (viewerId, source): a MovieLens rater. `source` = where the viewer comes from (meaning still open, see §11).
+- **Rating** (rating, ratedAt): RegisteredUser 0..1 — *rates* — 0..* Rating; HistoricalViewer 0..1 — *rates* — 0..* Rating; constraint `{Each Rating has exactly one rater: RegisteredUser XOR HistoricalViewer}`. Rating 0..* — *about* — 1 Movie.
+- **Movie** (movieId, imdbId, title, releaseYear, runtimeMinutes, genres[], imdbRating, imdbVotes) — 1 RatingStats (count, avg), 0..* TagCount (tag, count), 0..* MovieRole.
+- **MovieRole** (roleType: `RoleType`, billingOrder, characterName: String[]) 0..* — *by* — 1 Person. `RoleType` = ACTOR | DIRECTOR. One row of `title.principals`; acting and directing the same film = two movie roles.
+- **Person** (personId, name, birthYear, deathYear, actedCount, directedCount) — 0..* KnownFor (movieId, title).
+- RegisteredUser 0..* — *watchlists (Neo4j)* — 0..* Movie.
+
+Plain associations (no composition diamonds); RatingStats, TagCount, MovieRole and KnownFor are still embedded in MongoDB (§5).
+
+**UML → storage names:** class `MovieRole` = embedded `movies.movieRoles[]` with `roleType`, `billingOrder`, `characterName`; class `HistoricalViewer` = Neo4j label `:HistoricalViewer` and `raterId` `"ml:<viewerId>"` in `ratings`; `UserRole` = `users.role`.
 
 ---
 
@@ -105,7 +109,7 @@ Real data from two providers (variety: CSV + gzipped TSV, different grains). Abo
 
 | Collection | Fields |
 |---|---|
-| `movies` | `_id` (movieId), imdbId, title, releaseYear, runtimeMinutes, genres[], imdbRating, imdbVotes, `ratingStats {count, sum, avg}`, `topTags[] {tag, count}`, `credits[] {personId, name, role, billing, characters[]}` |
+| `movies` | `_id` (movieId), imdbId, title, releaseYear, runtimeMinutes, genres[], imdbRating, imdbVotes, `ratingStats {count, sum, avg}`, `topTags[] {tag, count}`, `movieRoles[] {personId, name, roleType, billingOrder, characterName[]}` |
 | `ratings` | `_id` (`"ml:<viewerId>:<movieId>"` or `"app:<userId>:<movieId>"`), raterId, movieId, rating, ratedAt, **title, genres[]** (copied) |
 | `people` | `_id` (personId = `nconst`), name, birthYear, deathYear, actedCount, directedCount, `knownFor[] {movieId, title}` |
 | `users` | `_id`, username (unique), passwordHash (bcrypt), role (USER/ANALYST/ADMIN), registrationDate |
@@ -115,11 +119,11 @@ Real data from two providers (variety: CSV + gzipped TSV, different grains). Abo
 
 | Embedded | Inside | Bound | Kept in sync by |
 |---|---|---|---|
-| credits[] | movies | ≤ 14 | person edit (27): `updateMany` on `movies.credits` |
-| topTags[] | movies | ≤ 5 | loaded once by the ETL |
+| movieRoles[] | movies | ≤ 14 (cap open, §11) | person edit (27): `updateMany` on `movies.movieRoles` |
+| topTags[] | movies | ≤ 5 (cap open, §11) | loaded once by the ETL |
 | ratingStats | movies | 1 | every rating change (10, 15, 16, 26), in the **same transaction** as the rating |
 | title, genres[] | ratings | 2 fields | movie edit (24): `updateMany` on `ratings` |
-| knownFor[] | people | ≤ 5 | snapshot, refreshed on ingestion |
+| knownFor[] | people | ≤ 5 (cap open, §11) | snapshot, refreshed on ingestion |
 
 Ratings are **not** embedded in movies (unbounded, 16 MB limit).
 
@@ -130,7 +134,7 @@ Ratings are **not** embedded in movies (unbounded, 16 MB limit).
 | A | Demand per genre over time: per genre and year, #ratings, avg, growth vs previous year | ratings | `$match` genres, ratedAt → `$unwind` genres → `$match` → `$group {genre, year}` → `$setWindowFields` (previous year) → `$addFields` growth | Where to invest |
 | B | Under-supplied genres: titles, ratings, ratings per title, weighted avg, for a release period | movies | `$match` years → `$unwind` genres → `$group` (sum count, sum sum) → `$addFields` perTitle, avg → `$match` minTitles → `$sort` | Acquisition priorities |
 | C | Under-discovered titles: well above genre average, few IMDb votes | movies | `$match` genre, count ≥ min → `$unwind` → `$match` → `$setWindowFields` genre avg → `$match` votes ≤ max → `$addFields` lift → `$sort` → `$limit` | What to promote/acquire |
-| D | Rank actors/directors by ratings drawn and weighted avg, by genre, year, min films | movies | `$match` → `$unwind` credits → `$match` role → `$group` personId → `$match` minFilms → `$addFields` avg → `$sort` → `$limit` | Talent-led acquisition |
+| D | Rank actors/directors by ratings drawn and weighted avg, by genre, year, min films | movies | `$match` → `$unwind` movieRoles → `$match` roleType → `$group` personId → `$match` minFilms → `$addFields` avg → `$sort` → `$limit` | Talent-led acquisition |
 
 Weighted average = Σ rating sums ÷ Σ rating counts. Implement with `MongoTemplate` + `Aggregation` API (`SetWindowFieldsOperation` for A and C).
 
@@ -142,7 +146,7 @@ Weighted average = Σ rating sums ÷ Σ rating counts. Implement with `MongoTemp
 | 2 | ratings `{raterId, ratedAt}` | my ratings (14), account delete (10) |
 | 3 | ratings `{movieId}` | movie edit/delete sync (24, 25) |
 | 4 | movies `{genres, releaseYear}` | B, C, D, catalogue filters (1) |
-| 5 | movies `{credits.personId}` | person edit sync (27) |
+| 5 | movies `{movieRoles.personId}` | person edit sync (27) |
 | 6 | movies `{title: "text"}` | title search (1) |
 | 7 | people `{name: "text"}` | name search (4) |
 | + | users `{username}` unique | login, register |
@@ -151,21 +155,21 @@ Weighted average = Σ rating sums ÷ Σ rating counts. Implement with `MongoTemp
 
 ## 6. Neo4j design (derived from MongoDB)
 
-**Nodes:** `User {id, username}` (all registered users, any role), `Viewer {id}`, `Movie {id, title, year}`, `Person {id, name}`. Unique constraint on `id` per label. Names/titles live on the nodes so graph answers need no MongoDB lookup.
+**Nodes:** `User {id, username}` (all registered users, any role), `HistoricalViewer {id}`, `Movie {id, title, year}`, `Person {id, name}`. Unique constraint on `id` per label. Names/titles live on the nodes so graph answers need no MongoDB lookup.
 
-**Relationships:** `(User)-[:RATED {rating}]->(Movie)`, `(Viewer)-[:RATED {rating}]->(Movie)`, `(User)-[:WATCHLISTED]->(Movie)`, `(Person)-[:ACTED_IN]->(Movie)`, `(Person)-[:DIRECTED]->(Movie)`.
+**Relationships:** `(User)-[:RATED {rating}]->(Movie)`, `(HistoricalViewer)-[:RATED {rating}]->(Movie)`, `(User)-[:WATCHLISTED]->(Movie)`, `(Person)-[:ACTED_IN]->(Movie)`, `(Person)-[:DIRECTED]->(Movie)` (one edge per MovieRole, type from `roleType`).
 
-**Watchlists exist only in Neo4j.** Not in the graph: rating stats, tags, knownFor, ratedAt, billing, characters, person years, IMDb fields.
+**Watchlists exist only in Neo4j.** Not in the graph: rating stats, tags, knownFor, ratedAt, billingOrder, characterName, person years, IMDb fields.
 
 | Query | Endpoint | Path | Result |
 |---|---|---|---|
-| G1 Viewers also liked | `GET /api/movies/{id}/also-liked` | Movie ← RATED(4+) – Viewer – RATED(4+) → Movie | Movies the same viewers rated 4+, ranked by shared viewers |
-| G2 Recommendations | `GET /api/users/me/recommendations` | User – WATCHLISTED or RATED(4+) → Movie ← RATED(4+) – Viewer – RATED(4+) → Movie | Unseen movies, ranked by viewer count; excludes already rated/saved |
+| G1 Viewers also liked | `GET /api/movies/{id}/also-liked` | Movie ← RATED(4+) – HistoricalViewer – RATED(4+) → Movie | Movies the same viewers rated 4+, ranked by shared viewers |
+| G2 Recommendations | `GET /api/users/me/recommendations` | User – WATCHLISTED or RATED(4+) → Movie ← RATED(4+) – HistoricalViewer – RATED(4+) → Movie | Unseen movies, ranked by viewer count; excludes already rated/saved |
 | G3 Casting suggestions | `GET /api/insights/casting/{directorId}` | Person – DIRECTED → Movie ← ACTED_IN – Person – ACTED_IN → Movie ← ACTED_IN – Person | Actors who worked with the director's regular cast but never with the director, ranked by shared co-stars |
 
 ```cypher
 // G1
-MATCH (m:Movie {id:$id})<-[r1:RATED]-(v:Viewer)-[r2:RATED]->(o:Movie)
+MATCH (m:Movie {id:$id})<-[r1:RATED]-(v:HistoricalViewer)-[r2:RATED]->(o:Movie)
 WHERE r1.rating >= 4 AND r2.rating >= 4 AND o <> m
 RETURN o.id AS id, o.title AS title, count(DISTINCT v) AS sharedViewers
 ORDER BY sharedViewers DESC LIMIT $limit
@@ -173,7 +177,7 @@ ORDER BY sharedViewers DESC LIMIT $limit
 // G2
 MATCH (u:User {id:$userId})-[s:WATCHLISTED|RATED]->(seed:Movie)
 WHERE type(s) = "WATCHLISTED" OR s.rating >= 4
-MATCH (seed)<-[r1:RATED]-(v:Viewer)-[r2:RATED]->(c:Movie)
+MATCH (seed)<-[r1:RATED]-(v:HistoricalViewer)-[r2:RATED]->(c:Movie)
 WHERE r1.rating >= 4 AND r2.rating >= 4 AND NOT (u)-[:WATCHLISTED|RATED]->(c)
 RETURN c.id AS id, c.title AS title, count(DISTINCT v) AS score
 ORDER BY score DESC LIMIT $limit
@@ -236,7 +240,7 @@ Mongo reads: 1-2, 4-5, 8, 14, 18-21. Neo4j reads: 3, 11, 17, 22. Only the health
 
 - **Architecture (final, as implemented):** Java 21 + Spring Boot 4.2.1 REST API (Swagger via springdoc), React + Vite frontend, MongoDB 8.0 replica set `rs0` (3 members), Neo4j 5 single instance. Details in AGENTS.md §2-3.
 - **Write path:** (1) MongoDB with `w: majority, j: true` (a rating and its movie's `ratingStats` in one transaction, needs `MongoTransactionManager`); (2) apply the change in Neo4j; (3) if Neo4j fails, insert into `pending_sync` and return success with a warning. A `@Scheduled` job retries with idempotent `MERGE`; `/api/admin/health` shows the backlog.
-- **Cascades:** movie delete → its ratings (index 3) + `DETACH DELETE` node; account delete → its ratings (adjust `ratingStats`) + `DETACH DELETE` node; person edit → `updateMany` on `movies.credits` + node name; movie edit → `updateMany` on ratings copies + node title/year.
+- **Cascades:** movie delete → its ratings (index 3) + `DETACH DELETE` node; account delete → its ratings (adjust `ratingStats`) + `DETACH DELETE` node; person edit → `updateMany` on `movies.movieRoles` + node name; movie edit → `updateMany` on ratings copies + node title/year.
 - **Reads:** `readPreference: nearest`, `readConcern: local`. Writes behave CP, reads lean AP. If Neo4j is down, graph endpoints fail but Mongo insights keep working.
 - **Deployment:** Docker locally (`deploy/local/`); 3 Virtual Lab VMs, one `mongod` each in replica set `rs0`, Neo4j single instance, API on one VM.
 - **Sharding (argued only):** ~0.75 GB fits one node. With more nodes: shard ratings on hashed `movieId`, movies on hashed `_id`.
@@ -285,6 +289,9 @@ Not drawn: person edit form (27), which reuses the movie form layout. Role chang
 | Security | JWT + `spring-boot-starter-security` with role hierarchy is planned but **not yet added** to the backend |
 | Registration (6) | Writes to both: create the `User` node at registration (G2 needs it) |
 | Role change (28), IMDb refresh (29) | MongoDB only (graph stores no role or IMDb fields) |
-| Graph label `User` | Means any registered user, not the UML `User` subclass |
-| Mock-up 02 text | "Your ratings improve recommendations for everyone" is untrue (G1/G2 bridge only through Viewer): use "Your ratings shape your own recommendations" |
+| Graph label `User` | Stands for the UML `RegisteredUser` (all roles) |
+| Mock-up 02 text | "Your ratings improve recommendations for everyone" is untrue (G1/G2 bridge only through HistoricalViewer): use "Your ratings shape your own recommendations" |
 | Movie search by actor | Not in endpoint 1; actors are found through People search (4, 5) |
+| `HistoricalViewer.source` | Meaning unconfirmed (working idea: where the viewer comes from, e.g. MovieLens). Not produced by the ETL yet; decide what it holds and whether it is stored or read from the `ml:` prefix of `raterId` |
+| Array caps vs UML `0..*` | UML now shows MovieRole, TagCount and KnownFor as `0..*`; the tested ETL caps them at 10 actors + 4 directors, 5 tags, 5 knownFor (validators `maxItems` 14/5/5), which bounds the embedded arrays (16 MB limit). Keep or drop the caps: open |
+| One rating per rater and movie | Dropped from the final UML; the tested design still enforces it through the rating `_id` (`ml:`/`app:<rater>:<movieId>`) and endpoint 15 relies on it. Keep or drop: open |
