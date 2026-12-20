@@ -9,11 +9,20 @@
 
 ## 1. Project at a glance
 
-- **Course:** Large-Scale and Multi-Structured Databases (LSMSD), MSc Artificial Intelligence and Data Engineering, University of Pisa
+- **Course:** Large Scale and Multi-Structured Data Bases (LSMSDB), 2026-27, MSc Artificial Intelligence and Data Engineering, University of Pisa. Instructors: Pietro Ducange, Federico Frati.
 - **App name:** CineGraph
-- **One-line description:** TODO
+- **One-line description:** content-intelligence service for a streaming/film catalogue team: viewers browse, rate and save movies; analysts turn the ratings into invest/acquire/promote/cast decisions. Data: MovieLens ml-32m + IMDb.
+- **Product context:** read [`docs/PROJECT_CONTEXT.md`](docs/PROJECT_CONTEXT.md) before designing or implementing a feature. UI mock-ups: `frontend/design/mockups/`.
 - **What is graded:** the database work: MongoDB document design, Neo4j graph design, analytics queries (Mongo aggregations, Cypher), replica set deployment, and consistency between the two databases. The UI exists to exercise these features; it is not the focus.
 - **Team:** new to Java, experienced with React. See §10 for how this affects code style.
+
+### Hard rules (the project is rejected if broken)
+
+1. **NoSQL-focused and OLAP-centred.** No relational feel: keep collections and relationships few.
+2. **No joins.** No `$lookup`, no `$graphLookup`, no application-side joins. Embed instead, and copy data at write time (the accepted price of embedding). Every read uses one collection or one Cypher pattern.
+3. **Avoid cross-database queries.** Don't build a response by querying both MongoDB and Neo4j unless absolutely necessary; it hurts performance. Each endpoint reads one database (writes still go to both, see §5).
+
+Check every new query, endpoint and schema change against these rules; if a request breaks one, say so (§10).
 
 ---
 
@@ -85,6 +94,7 @@ cinegraph/
 ├── frontend/                         # React (Vite)
 │   ├── package.json
 │   ├── vite.config.js                # dev proxy /api → http://localhost:8080
+│   ├── design/mockups/               # UI mock-ups (PNG); reference only, not bundled
 │   └── src/
 │       ├── api/                      # ALL backend calls, one file per resource
 │       ├── components/               # reusable UI pieces
@@ -112,7 +122,8 @@ cinegraph/
 │       └── README.md                 # which VM runs what
 │
 └── docs/
-    ├── lsmdb-project-presentation.pdf
+    ├── PROJECT_CONTEXT.md            # what is built: features, data, DB design, API, UI
+    ├── LSMDB-Cinegraph-presentation.pdf  # approved pitch deck
     ├── documentation.pdf             # final report (graded)
     ├── diagrams/                     # UML use case, class, architecture
     └── queries.md                    # every analytics query + explanation
@@ -135,9 +146,17 @@ MongoDB is the source of truth for entity data. Neo4j stores only IDs and the mi
 
 | Data                   | MongoDB                         | Neo4j                          |
 |------------------------|---------------------------------|--------------------------------|
-| TODO: e.g. User        | full profile                    | `(:User {id, username})`       |
-| TODO: e.g. follows     | n/a                             | `(:User)-[:FOLLOWS]->(:User)`  |
-| TODO                   |                                 |                                |
+| Registered user        | `users` (full account, role)    | `(:User {id, username})`       |
+| Movie                  | `movies` (+ embedded credits, topTags, ratingStats) | `(:Movie {id, title, year})` |
+| Person                 | `people` (+ embedded knownFor)  | `(:Person {id, name})`         |
+| Credit                 | `movies.credits[]`              | `[:ACTED_IN]` / `[:DIRECTED]`  |
+| Rating                 | `ratings` (copies title, genres) | `[:RATED {rating}]` from User or Viewer |
+| MovieLens viewer       | `ratings.raterId` only          | `(:Viewer {id})`, only raters with ≥ 100 ratings |
+| Watchlist              | n/a                             | `(:User)-[:WATCHLISTED]->(:Movie)` (Neo4j only) |
+| Failed Neo4j writes    | `pending_sync`                  | n/a                            |
+
+Full design (fields, embedding, aggregations A-D, graph queries G1-G3, indexes, 30 endpoints): [`docs/PROJECT_CONTEXT.md`](docs/PROJECT_CONTEXT.md).
+Every design here must respect the hard rules in §1 (no joins, one database per read).
 
 Update this table whenever an entity or relationship is added or changed.
 
