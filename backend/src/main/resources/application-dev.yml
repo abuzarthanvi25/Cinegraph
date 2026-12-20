@@ -1,0 +1,10 @@
+# TODO: ADD REALS URLS
+spring:
+  mongodb:
+    # must match deploy/local/docker-compose.yml
+    uri: mongodb://mongo1:27017,mongo2:27018,mongo3:27019/cinegraph?replicaSet=rs0
+  neo4j:
+    uri: bolt://localhost:7687
+    authentication:
+      username: neo4j
+      password: ${NEO4J_PASSWORD:devpassword}

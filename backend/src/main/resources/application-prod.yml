@@ -1,0 +1,10 @@
+# TODO: ADD REALS URLS and IPS
+spring:
+  mongodb:
+    # TODO: replace with real VM IPs; decide write concern / read preference
+    uri: mongodb://${MONGO_USER}:${MONGO_PASSWORD}@VM1_IP:27017,VM2_IP:27017,VM3_IP:27017/cinegraph?replicaSet=rs0
+  neo4j:
+    uri: bolt://VM1_IP:7687
+    authentication:
+      username: neo4j
+      password: ${NEO4J_PASSWORD}

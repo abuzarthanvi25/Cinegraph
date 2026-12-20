@@ -1,0 +1,9 @@
+/* Global styles. Kept minimal on purpose: the UI is not graded (AGENTS.md §1). */
+:root {
+  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+}

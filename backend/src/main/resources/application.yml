@@ -1,0 +1,7 @@
+spring:
+  application:
+    name: cinegraph-backend
+  profiles:
+    default: dev
+server:
+  port: 8080

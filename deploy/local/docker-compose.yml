@@ -1,0 +1,67 @@
+# Local development databases ONLY. Production runs natively on the VMs (see deploy/vm/).
+#
+# Each mongod listens on a DIFFERENT port inside its container (27017/27018/27019) and is
+# published on the same port on your laptop. That way the address a member advertises
+# (e.g. mongo2:27018) works both inside Docker and from the host, once the hosts file maps
+# mongo1/mongo2/mongo3 to 127.0.0.1 (see README.md).
+
+name: cinegraph
+
+services:
+  mongo1:
+    image: mongo:8.0
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
+    ports: ["27017:27017"]
+    volumes: ["mongo1-data:/data/db"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--port", "27017", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      retries: 20
+
+  mongo2:
+    image: mongo:8.0
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--port", "27018"]
+    ports: ["27018:27018"]
+    volumes: ["mongo2-data:/data/db"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--port", "27018", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      retries: 20
+
+  mongo3:
+    image: mongo:8.0
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--port", "27019"]
+    ports: ["27019:27019"]
+    volumes: ["mongo3-data:/data/db"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--port", "27019", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      retries: 20
+
+  # One-shot container: waits for the three mongods, initiates replica set rs0, then exits.
+  # Safe to run again: the script does nothing if rs0 already exists.
+  mongo-init:
+    image: mongo:8.0
+    depends_on:
+      mongo1: { condition: service_healthy }
+      mongo2: { condition: service_healthy }
+      mongo3: { condition: service_healthy }
+    volumes: ["./mongo-init:/scripts:ro"]
+    entrypoint: ["mongosh", "--host", "mongo1:27017", "--quiet", "/scripts/init-replica.js"]
+    restart: "no"
+
+  neo4j:
+    image: neo4j:5
+    ports:
+      - "7474:7474"   # browser UI: http://localhost:7474
+      - "7687:7687"   # bolt (used by Spring Boot)
+    environment:
+      # Must match spring.neo4j.authentication in application-dev.yml
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-devpassword}
+    volumes: ["neo4j-data:/data"]
+
+volumes:
+  mongo1-data:
+  mongo2-data:
+  mongo3-data:
+  neo4j-data:
