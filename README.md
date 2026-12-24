@@ -82,7 +82,7 @@ flowchart TB
         M3[("mongo3<br/>secondary")]
     end
 
-    NEO[("Neo4j<br/>graph of viewers, users,<br/>movies and people")]
+    NEO[("Neo4j<br/>graph of users,<br/>movies and people")]
 
     FE <-->|"HTTP / JSON"| C
     R <-->|"catalogue, ratings, analytics A-D"| M1
@@ -91,7 +91,7 @@ flowchart TB
     R <-->|"graph queries G1-G3, MERGE writes"| NEO
 ```
 
-Every read uses one database and one collection or one Cypher pattern. Writes go to MongoDB first and then to Neo4j; a failed Neo4j write is queued in `pending_sync` and replayed.
+Every read uses one database and one collection or one Cypher pattern. Writes go to MongoDB first (together with a `pending_sync` event in the same transaction) and then to Neo4j; if the Neo4j write fails, the event stays and a scheduled job replays it.
 
 ---
 
@@ -138,7 +138,7 @@ Every read uses one database and one collection or one Cypher pattern. Writes go
 ### Frontend (React)
 
 - Catalogue with title search, genre/year filters and sorting
-- Movie page: rating statistics, top tags, cast and crew, rate and watchlist, "viewers also liked"
+- Movie page: rating statistics, cast and directors, rate and watchlist, "viewers also liked"
 - People search and person page
 - For you: recommendations, watchlist and recent ratings
 - My account and my ratings
@@ -157,21 +157,21 @@ UI mock-ups for every screen: [`frontend/design/mockups/`](frontend/design/mocku
 
 ### MongoDB (source of truth)
 
-- `movies` with embedded movie roles (cast and crew), top tags and rating statistics
+- `movies` with embedded movie roles (actors and directors, no cap) and rating statistics
 - `ratings` with the movie's title and genres copied in, so analytics read one collection
 - `people`, `users` and the `pending_sync` outbox
-- Writes use `w: majority, j: true`; a rating and its movie's statistics change in one transaction
+- Writes use `w: majority, j: true`; a rating, its movie's statistics and the `pending_sync` event are saved in one transaction
 
 ### Neo4j (derived graph)
 
-- Nodes: `User`, `HistoricalViewer`, `Movie`, `Person`
+- Nodes: `User`, `Movie`, `Person`
 - Relationships: `RATED`, `WATCHLISTED`, `ACTED_IN`, `DIRECTED`
 - Stores only IDs and display names; watchlists exist only in the graph
 
 ### Data pipeline
 
-- MovieLens ml-32m (ratings, tags, movies, links) and IMDb non-commercial datasets (titles, ratings, principals, names), about 1.6 GB of source files
-- Links the two sources, caps and cleans credits, samples 15,000 MovieLens users (~2.4M ratings) and builds the documents and the graph
+- MovieLens ml-32m (ratings, movies, links) and IMDb non-commercial datasets (titles, ratings, principals, names), about 1.6 GB of source files
+- Links the two sources, cleans credits, imports 15,000 sampled MovieLens raters as normal (inactive) users with their ~2.4M ratings, and builds the documents and the graph
 - The data itself is never committed: both licences forbid it
 
 ---
@@ -180,14 +180,13 @@ UI mock-ups for every screen: [`frontend/design/mockups/`](frontend/design/mocku
 
 | Entity | MongoDB | Neo4j |
 |---|---|---|
-| Registered user | `users` (account, role) | `(:User {id, username})` |
-| Movie | `movies` (+ movie roles, tags, rating stats) | `(:Movie {id, title, year})` |
-| Person | `people` (+ known-for titles) | `(:Person {id, name})` |
-| Movie role (cast/crew) | `movies.movieRoles[]` | `[:ACTED_IN]` / `[:DIRECTED]` |
+| User (any role) | `users` (account, role) | `(:User {id})` |
+| Movie | `movies` (+ movie roles, rating stats) | `(:Movie {id, title, year})` |
+| Person | `people` (+ 5 known-for titles) | `(:Person {id, name, deathYear})` |
+| Acted in / directed | `movies.movieRoles[]` | `[:ACTED_IN]` / `[:DIRECTED]` |
 | Rating | `ratings` | `[:RATED {rating}]` |
-| Historical viewer (MovieLens) | `ratings.raterId` | `(:HistoricalViewer {id})` |
-| Watchlist | | `[:WATCHLISTED]` (Neo4j only) |
-| Failed graph writes | `pending_sync` | |
+| Watchlist | | `[:WATCHLISTED]` (Neo4j only, the owner) |
+| Pending graph writes | `pending_sync` (outbox) | |
 
 Collections, fields, indexes and the UML: [`docs/PROJECT_CONTEXT.md`](docs/PROJECT_CONTEXT.md).
 
@@ -207,24 +206,27 @@ sequenceDiagram
     participant J as Scheduled job
 
     B->>A: Rate movie
-    A->>M: Transaction: upsert rating + update movie ratingStats (w: majority)
+    A->>M: Transaction: upsert rating + update ratingStats + insert pending_sync event (w: majority)
     M-->>A: Commit
     A->>N: MERGE (User)-[:RATED]->(Movie)
-    alt Neo4j write fails
-        A->>M: Insert event into pending_sync
-        A-->>B: Saved, graph update pending
-        J->>M: Read pending events
-        J->>N: Replay with idempotent MERGE
-    else Neo4j write succeeds
+    alt Neo4j write succeeds
+        A->>M: Delete pending_sync event
         A-->>B: Saved
+    else Neo4j write fails
+        A-->>B: Saved, graph update pending
+    end
+    loop On schedule, for each pending event
+        J->>M: Read event and current state
+        J->>N: Apply current state (MERGE or DELETE)
+        J->>M: Delete event
     end
 ```
 
 1. The API writes MongoDB first, because it is the source of truth.
-2. The rating and the movie's statistics change in one transaction.
-3. The API then applies the change to Neo4j.
-4. If Neo4j fails, the change is queued in `pending_sync` and the user still gets a success with a warning.
-5. A scheduled job replays queued changes; `MERGE` makes a replay safe to repeat.
+2. The rating, the movie's statistics and a `pending_sync` event are saved in one transaction.
+3. The API then applies the change to Neo4j and, if that succeeds, deletes the event.
+4. If Neo4j fails, the event stays and the user still gets a success with a warning.
+5. A scheduled job replays events by reading the current MongoDB state, so an old event never overwrites a newer rating.
 
 ---
 
@@ -233,7 +235,7 @@ sequenceDiagram
 - **No joins:** no `$lookup`, no `$graphLookup`, no application-side joins. Data read together is embedded or copied at write time.
 - **One database per read:** each endpoint reads MongoDB or Neo4j, never both (the admin health check is the only exception).
 - **MongoDB is authoritative:** Neo4j is derived from it, except watchlists, which live only in the graph.
-- **Copies stay in step:** editing a person updates the movie roles embedded in movies; editing a movie updates the title and genres copied into its ratings.
+- **Copies stay in step:** editing a person updates the movie roles embedded in movies; editing a movie updates the title and genres copied into its ratings and the titles in `people.knownFor`.
 - **Writes are CP, reads lean AP:** majority writes with journaling; reads use `nearest` with read concern `local`, since insights are historical.
 - **Graph outage:** if Neo4j is down, only the graph endpoints fail; catalogue and insights keep working.
 
@@ -247,7 +249,7 @@ sequenceDiagram
 | **University VMs** | 1 native `mongod` per VM, replica set `rs0` across 3 VMs | Native, single instance on one VM | One JAR (React build included) run by systemd |
 
 - Docker is used for local development only.
-- Sharding is argued, not deployed: the loaded data (about 0.75 GB) fits one node and every member holds a full copy.
+- Sharding is argued, not deployed: the planned data volume fits one node and every member holds a full copy.
 
 ---
 
