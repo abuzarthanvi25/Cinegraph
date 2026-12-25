@@ -3,7 +3,7 @@
 > Single source of truth for Claude Code, Codex and Antigravity.
 > `CLAUDE.md` only imports this file. Edit THIS file; never duplicate its content elsewhere.
 > Keep it under ~20 KB (Antigravity truncates rule files over 24,000 bytes).
-> Last updated: 2026-12-20
+> Last updated: 2026-12-25
 
 ---
 
@@ -142,18 +142,17 @@ cinegraph/
 
 ### Data ownership
 
-MongoDB is the source of truth for entity data. Neo4j stores only IDs and the minimal properties needed for graph queries (e.g. a name for display).
+MongoDB is the source of truth for entity data, except watchlists, which Neo4j owns. Neo4j stores only IDs and the minimal properties needed for graph queries (e.g. a name for display).
 
 | Data                   | MongoDB                         | Neo4j                          |
 |------------------------|---------------------------------|--------------------------------|
-| Registered user        | `users` (full account, role)    | `(:User {id, username})`       |
-| Movie                  | `movies` (+ embedded movieRoles, topTags, ratingStats) | `(:Movie {id, title, year})` |
-| Person                 | `people` (+ embedded knownFor)  | `(:Person {id, name})`         |
-| MovieRole              | `movies.movieRoles[]`           | `[:ACTED_IN]` / `[:DIRECTED]`  |
-| Rating                 | `ratings` (copies title, genres) | `[:RATED {rating}]` from User or HistoricalViewer |
-| HistoricalViewer       | `ratings.raterId` (`ml:<id>`) only | `(:HistoricalViewer {id})`, only raters with ≥ 100 ratings |
-| Watchlist              | n/a                             | `(:User)-[:WATCHLISTED]->(:Movie)` (Neo4j only) |
-| Failed Neo4j writes    | `pending_sync`                  | n/a                            |
+| User (any role, incl. MovieLens raters imported as inactive accounts) | `users` (full account, role) | `(:User {id})` |
+| Movie                  | `movies` (+ embedded movieRoles, ratingStats) | `(:Movie {id, title, year})` |
+| Person                 | `people` (+ embedded knownFor, max 5) | `(:Person {id, name, deathYear})` |
+| actedIn / directed     | `movies.movieRoles[] {personId, name, roleType}`, no cap | `[:ACTED_IN]` / `[:DIRECTED]` |
+| Rating                 | `ratings` (`_id` = `<userId>:<movieId>`, copies title, genres) | `(:User)-[:RATED {rating}]->(:Movie)` |
+| Watchlist              | n/a                             | `(:User)-[:WATCHLISTED]->(:Movie)` (Neo4j only, the owner) |
+| Pending Neo4j writes   | `pending_sync` (outbox)         | n/a                            |
 
 Full design (fields, embedding, aggregations A-D, graph queries G1-G3, indexes, 30 endpoints): [`docs/PROJECT_CONTEXT.md`](docs/PROJECT_CONTEXT.md).
 Every design here must respect the hard rules in §1 (no joins, one database per read).
@@ -163,10 +162,12 @@ Update this table whenever an entity or relationship is added or changed.
 ### Cross-database writes
 
 There is no distributed transaction across MongoDB and Neo4j. Every service method that writes to both must:
-1. Write to MongoDB first (source of truth).
-2. Then write to Neo4j.
-3. If the Neo4j write fails, compensate (undo the Mongo write) or log the inconsistency for a scheduled repair job in `scheduler/`.
+1. In ONE MongoDB transaction: save the change (and `ratingStats` for ratings) and insert a `pending_sync` event.
+2. Then apply the change in Neo4j.
+3. If Neo4j succeeds, delete the event. If it fails, keep the event and return success with a warning. A `@Scheduled` job in `scheduler/` replays events by reading the **current** MongoDB state and making Neo4j match it (`MERGE` or `DELETE`), so an old event never overwrites newer data.
 4. Include a short comment explaining the order and the failure handling. This is an exam topic; keep it explicit.
+
+Watchlist writes go only to Neo4j and are not queued: if Neo4j is down they fail with an error.
 
 ### Analytics queries
 
@@ -310,3 +311,5 @@ If one folder later needs many rules of its own, create `<folder>/AGENTS.md` for
 | 2026-12-20 | Native install on university VMs                 | Simpler replica set networking; matches past projects        |
 | 2026-12-20 | React build served by Spring Boot in prod        | Single JAR, same origin, no CORS                             |
 | 2026-12-20 | MongoDB = source of truth, Neo4j = relationships | Clear ownership; simpler consistency handling                |
+| 2026-12-24 | One `User`; MovieLens raters imported as inactive users; no tags, no role cap | Professor's feedback: design around requirements, not the dataset |
+| 2026-12-24 | `pending_sync` written in the same Mongo transaction; replay reads current state | No lost or stale graph updates                               |
