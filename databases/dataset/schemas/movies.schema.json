@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "title": "Movie",
+  "required": [
+    "_id",
+    "title",
+    "genres",
+    "ratingStats",
+    "movieRoles"
+  ],
+  "properties": {
+    "_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "title": {
+      "type": "string"
+    },
+    "releaseYear": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "runtimeMinutes": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "imdbId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^tt[0-9]{7,}$"
+    },
+    "imdbRating": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 10
+    },
+    "imdbVotes": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "genres": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "movieRoles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "personId",
+          "name",
+          "roleType"
+        ],
+        "properties": {
+          "roleType": {
+            "enum": [
+              "ACTOR",
+              "DIRECTOR"
+            ]
+          },
+          "personId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ratingStats": {
+      "type": "object",
+      "required": [
+        "count",
+        "sum",
+        "avg"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sum": {
+          "type": "number",
+          "minimum": 0
+        },
+        "avg": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0.5,
+          "maximum": 5
+        }
+      }
+    }
+  }
+}

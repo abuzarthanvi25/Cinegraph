@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "title": "User",
+  "required": [
+    "_id",
+    "username",
+    "passwordHash",
+    "role",
+    "registrationDate"
+  ],
+  "properties": {
+    "_id": {
+      "type": "string"
+    },
+    "username": {
+      "type": "string",
+      "minLength": 1
+    },
+    "passwordHash": {
+      "type": "string",
+      "minLength": 1
+    },
+    "role": {
+      "enum": [
+        "USER",
+        "ANALYST",
+        "ADMIN"
+      ]
+    },
+    "registrationDate": {
+      "type": "object",
+      "required": [
+        "$date"
+      ]
+    }
+  }
+}
