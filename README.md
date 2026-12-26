@@ -277,7 +277,7 @@ cinegraph/
 
 ## Getting started
 
-> **Status:** project scaffolding. The architecture, local databases and a health endpoint run end to end; features and the data import are being built.
+> **Status:** implementation branches contain the data pipeline, catalogue, analytics, graph features, account and admin workflows, and React interface. See [test plan](docs/TEST_PLAN.md) for verified and pending integration checks.
 
 ### Prerequisites
 
@@ -370,3 +370,14 @@ Copy `.env.example` to `.env` for your own values; never commit `.env`. Spring B
 *Large Scale and Multi-Structured Data Bases*, MSc in Artificial Intelligence and Data Engineering, University of Pisa. Instructors: Pietro Ducange and Federico Frati.
 
 Data: [MovieLens](https://grouplens.org/datasets/movielens/) (F. M. Harper and J. A. Konstan, 2015) and [IMDb non-commercial datasets](https://developer.imdb.com/non-commercial-datasets/), used under their research and non-commercial licences.
+
+## Setup and review
+
+- [Data preparation](databases/dataset/README.md) and [isolated loading](databases/import/README.md)
+- [Query catalogue](docs/queries.md), [runtime consistency](docs/runtime-consistency.md)
+- [Testing and evidence](docs/TEST_PLAN.md), [native VM deployment](deploy/vm/README.md)
+
+After a validated load, point `MONGO_URI` at its staging database, and `NEO4J_URI` at its
+corresponding graph. Set `ADMIN_USERNAME` and `ADMIN_PASSWORD` for one-time bootstrap,
+and a random `JWT_SECRET`. Start the application in the dev profile; frontend development
+uses the Vite proxy. Do not re-run the offline import after enabling runtime mutations.

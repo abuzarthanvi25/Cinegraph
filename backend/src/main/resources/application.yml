@@ -3,6 +3,11 @@ spring:
     name: cinegraph-backend
   profiles:
     default: dev
+  neo4j:
+    connection-timeout: 5s
+    max-transaction-retry-time: 5s
+    pool:
+      connection-acquisition-timeout: 8s
 server:
   port: 8080
 cinegraph:

@@ -314,3 +314,4 @@ If one folder later needs many rules of its own, create `<folder>/AGENTS.md` for
 | 2026-12-20 | MongoDB = source of truth, Neo4j = relationships | Clear ownership; simpler consistency handling                |
 | 2026-12-24 | One `User`; MovieLens raters imported as inactive users; no tags, no role cap | Professor's feedback: design around requirements, not the dataset |
 | 2026-12-24 | `pending_sync` written in the same Mongo transaction; replay reads current state | No lost or stale graph updates                               |
+Runtime tests and benchmark: `databases/tests/`. Native deployment notes: `deploy/vm/README.md`.

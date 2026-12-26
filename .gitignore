@@ -21,3 +21,5 @@ databases/dataset/raw/
 databases/dataset/runs/
 databases/dataset/.staging/
 *.pyc
+# JVM attach diagnostics
+.attach_pid*

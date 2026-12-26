@@ -12,9 +12,12 @@ public class SyncService {
     private static final Logger log=LoggerFactory.getLogger(SyncService.class);
     private final MutationRepository mongo;
     private final GraphSyncRepository graph;
+    private final java.util.concurrent.locks.ReentrantLock lock=new java.util.concurrent.locks.ReentrantLock();
     public SyncService(MutationRepository mongo,GraphSyncRepository graph) { this.mongo=mongo;this.graph=graph; }
     // Serialize the immediate write and scheduled retry on this application instance.
-    public synchronized void drain(int budget) {
+    public void drain(int budget) {
+        if(!lock.tryLock()) return;
+        try {
         for(int i=0;i<budget;i++) {
             Document event=mongo.nextEvent();
             if(event==null) return;
@@ -40,9 +43,10 @@ public class SyncService {
                 return;
             }
         }
+        } finally { lock.unlock(); }
     }
     public boolean pendingAfter(long sequence) {
-        try { drain(20);return mongo.pending(sequence); }
+        try { drain(1);return mongo.pending(sequence); }
         catch(RuntimeException failure) { log.warn("Unable to confirm graph sync: {}",failure.getClass().getSimpleName());return true; }
     }
 }

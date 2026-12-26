@@ -42,6 +42,19 @@ def verify(root):
                         total = totals.setdefault(record['movieId'], [0, 0])
                         total[0] += 1
                         total[1] += record['rating']
+                    if name == 'users':
+                        if record.get('role') != 'USER' or record.get('passwordHash') != '!' or '$date' not in record.get('registrationDate', {}):
+                            errors.append('invalid imported account: ' + str(identity))
+                        username_key = 'username:' + record.get('username', '')
+                        if staging.get(username_key):
+                            errors.append('duplicate username: ' + record.get('username', ''))
+                        staging.put(username_key, True)
+                    if name == 'ratings':
+                        movie = staging.get('movies:' + str(record['movieId']))
+                        if not movie or record.get('title') != movie.get('title') or record.get('genres') != movie.get('genres'):
+                            errors.append('rating catalogue copies differ: ' + str(identity))
+                        if record.get('_id') != record['userId'] + ':' + str(record['movieId']):
+                            errors.append('rating identity mismatch: ' + str(identity))
                     key = name + ':' + str(identity)
                     if staging.get(key) is not None:
                         errors.append('duplicate Mongo identity: ' + key)
