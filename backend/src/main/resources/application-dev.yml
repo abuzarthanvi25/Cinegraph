@@ -1,10 +1,8 @@
-# TODO: ADD REALS URLS
 spring:
   mongodb:
-    # must match deploy/local/docker-compose.yml
-    uri: mongodb://mongo1:27017,mongo2:27018,mongo3:27019/cinegraph?replicaSet=rs0
+    uri: ${MONGO_URI:mongodb://mongo1:27017,mongo2:27018,mongo3:27019/cinegraph?replicaSet=rs0&w=majority&journal=true}
   neo4j:
-    uri: bolt://localhost:7687
+    uri: ${NEO4J_URI:bolt://localhost:7687}
     authentication:
-      username: neo4j
+      username: ${NEO4J_USER:neo4j}
       password: ${NEO4J_PASSWORD:devpassword}
