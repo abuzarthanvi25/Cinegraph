@@ -15,3 +15,9 @@ backend/target/
 backend/src/main/resources/static/
 frontend/dist/
 frontend/node_modules/
+
+# Local source snapshots, staging and derived data: never commit dataset contents
+databases/dataset/raw/
+databases/dataset/runs/
+databases/dataset/.staging/
+*.pyc
