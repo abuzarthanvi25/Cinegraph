@@ -165,7 +165,7 @@ Update this table whenever an entity or relationship is added or changed.
 There is no distributed transaction across MongoDB and Neo4j. Every service method that writes to both must:
 1. In ONE MongoDB transaction: save the change (and `ratingStats` for ratings) and insert a `pending_sync` event.
 2. Then apply the change in Neo4j.
-3. If Neo4j succeeds, delete the event. If it fails, keep the event and return success with a warning. A `@Scheduled` job in `scheduler/` replays events by reading the **current** MongoDB state and making Neo4j match it (`MERGE` or `DELETE`), so an old event never overwrites newer data.
+3. If Neo4j succeeds, delete the event. If it fails, keep the event and return success with a warning. A scheduled worker replays current primary state. Mongo event sequence and a Neo4j transaction cursor enforce ordered, idempotent application. The global sequence creates a write serialization point.
 4. Include a short comment explaining the order and the failure handling. This is an exam topic; keep it explicit.
 
 Watchlist writes go only to Neo4j and are not queued: if Neo4j is down they fail with an error.

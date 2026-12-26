@@ -46,6 +46,25 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.SERVICE_UNAVAILABLE, "Database temporarily unavailable");
     }
 
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<ErrorResponse> status(org.springframework.web.server.ResponseStatusException ex) {
+        return ResponseEntity.status(ex.getStatusCode()).body(new ErrorResponse(ex.getStatusCode().value(),ex.getReason()));
+    }
+
+    @ExceptionHandler({org.springframework.dao.DuplicateKeyException.class,com.mongodb.MongoWriteException.class})
+    public ResponseEntity<ErrorResponse> duplicate(Exception ex) {
+        if(ex instanceof com.mongodb.MongoWriteException write && write.getError().getCode()!=11000)
+            return handleUnexpected(ex);
+        return build(HttpStatus.CONFLICT,"Unique value already exists");
+    }
+
+    @ExceptionHandler({org.springframework.http.converter.HttpMessageNotReadableException.class,
+                       org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
+                       org.springframework.web.bind.MissingServletRequestParameterException.class})
+    public ResponseEntity<ErrorResponse> malformed(Exception ex) {
+        return build(HttpStatus.BAD_REQUEST,"Malformed request");
+    }
+
     // Anything unexpected -> 500. Log the details, but don't leak them to the client.
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleUnexpected(Exception ex) {

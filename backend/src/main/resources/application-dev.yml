@@ -1,6 +1,6 @@
 spring:
   mongodb:
-    uri: ${MONGO_URI:mongodb://mongo1:27017,mongo2:27018,mongo3:27019/cinegraph?replicaSet=rs0&w=majority&journal=true}
+    uri: ${MONGO_URI:mongodb://mongo1:27017,mongo2:27018,mongo3:27019/cinegraph?replicaSet=rs0&w=majority&journal=true&serverSelectionTimeoutMS=5000}
   neo4j:
     uri: ${NEO4J_URI:bolt://localhost:7687}
     authentication:

@@ -5,3 +5,11 @@ spring:
     default: dev
 server:
   port: 8080
+cinegraph:
+  jwt:
+    secret: ${JWT_SECRET:}
+  admin:
+    username: ${ADMIN_USERNAME:}
+    password: ${ADMIN_PASSWORD:}
+  imdb:
+    ratings-file: ${IMDB_RATINGS_FILE:}
