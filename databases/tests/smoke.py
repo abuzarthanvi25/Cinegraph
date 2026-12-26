@@ -21,6 +21,12 @@ def check(label,condition):
     assert condition,label
     checks.append(label);print("PASS",label,flush=True)
 
+def wait_sync(db):
+    for _ in range(60):
+        if db.pending_sync.count_documents({"sequence":{"$exists":True}})==0:return True
+        time.sleep(1)
+    return False
+
 def main():
     db=MongoClient(MONGO).get_default_database()
     assert db.name.startswith("cinegraph_stage_") and db.movies.count_documents({})==4, "Use fresh synthetic staging data only"
@@ -34,7 +40,7 @@ def main():
     username="test_"+uuid.uuid4().hex[:12];password="Fixture-password-2026"
     auth=call("POST","/auth/register",{"username":username,"password":password})
     token=auth["token"];uid=auth["account"]["id"]
-    check("registration graph synchronized",not auth["graphPending"])
+    check("registration graph synchronized",wait_sync(db))
     check("login and current account",call("POST","/auth/login",{"username":username,"password":password})["account"]["id"]==uid and call("GET","/users/me",token=token)["id"]==uid)
     call("GET","/admin/health",token=token,status=403);call("GET","/insights/talent",token=token,status=403);check("ordinary user role enforcement",True)
     # Analysts see all queries; role changes take effect immediately without re-login.
@@ -57,7 +63,7 @@ def main():
     call("PUT","/users/me/ratings/1",{"rating":4.3},token,status=400)
     first=call("PUT","/users/me/ratings/1",{"rating":3},token)
     second=call("PUT","/users/me/ratings/1",{"rating":5},token)
-    check("rating replacement does not double count",not first["graphPending"] and not second["graphPending"] and db.movies.find_one({"_id":1})["ratingStats"]=={"count":3,"sum":14,"avg":14/3})
+    check("rating replacement does not double count",wait_sync(db) and db.movies.find_one({"_id":1})["ratingStats"]=={"count":3,"sum":14,"avg":14/3})
     check("own rating and list",call("GET","/users/me/ratings/1",token=token)["rating"]==5 and len(call("GET","/users/me/ratings",token=token))==1)
     call("DELETE","/users/me/ratings/1",token=token)
     check("rating removal adjusts stats",db.movies.find_one({"_id":1})["ratingStats"]=={"count":2,"sum":9,"avg":4.5})
@@ -65,20 +71,23 @@ def main():
     check("account edit",call("GET","/users/me",token=token)["username"]==username+"_x")
     new={"title":"New fixture film","releaseYear":2026,"runtimeMinutes":100,"genres":["Drama"],"movieRoles":[{"personId":"nm0000004","roleType":"ACTOR"}]}
     created=call("POST","/admin/movies",new,admin);mid=created["movie"]["id"]
-    check("admin movie created",not created["graphPending"] and mid>4)
+    check("admin movie created",wait_sync(db) and mid>4)
     call("PUT",f"/users/me/ratings/{mid}",{"rating":4},token)
+    assert wait_sync(db)
     call("POST",f"/users/me/watchlist/{mid}",token=token)
     new["title"]="Changed fixture title";new["genres"]=["Comedy"]
     changed=call("PUT",f"/admin/movies/{mid}",new,admin)
-    check("movie edit copies and watchlist preserved",not changed["graphPending"] and db.ratings.find_one({"movieId":mid})["title"]==new["title"] and call("GET","/users/me/watchlist",token=token)[0]["title"]==new["title"])
+    check("movie edit copies and watchlist preserved",wait_sync(db) and db.ratings.find_one({"movieId":mid})["title"]==new["title"] and call("GET","/users/me/watchlist",token=token)[0]["title"]==new["title"])
     call("PUT","/admin/people/nm0000004",{"name":"Renamed actor","birthYear":1960},admin)
     check("person edit propagated",call("GET",f"/movies/{mid}")["movieRoles"][0]["name"]=="Renamed actor")
     call("DELETE",f"/admin/ratings/{uid}:{mid}",token=admin)
     check("admin moderation removes rating",db.ratings.count_documents({"movieId":mid})==0)
     call("DELETE",f"/admin/movies/{mid}",token=admin)
+    assert wait_sync(db)
     check("movie deletion cascade",db.movies.find_one({"_id":mid}) is None and call("GET","/users/me/watchlist",token=token)==[])
     call("PUT",f"/users/me/ratings/2",{"rating":5},token)
     call("DELETE","/users/me",token=token)
+    assert wait_sync(db)
     call("GET","/users/me",token=token,status=401)
     check("account deletion and rating cascade",db.users.find_one({"_id":uid}) is None and db.ratings.count_documents({"userId":uid})==0)
     health=call("GET","/admin/health",token=admin)

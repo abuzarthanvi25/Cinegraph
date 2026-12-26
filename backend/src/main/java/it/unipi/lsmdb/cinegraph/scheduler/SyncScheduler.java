@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import org.slf4j.LoggerFactory;
 
 @Component
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="cinegraph.sync.enabled",havingValue="true",matchIfMissing=true)
 public class SyncScheduler {
     private final SyncService service;
     public SyncScheduler(SyncService service) { this.service=service; }
