@@ -35,6 +35,7 @@ Check every new query, endpoint and schema change against these rules; if a requ
 | Graph DB        | Neo4j 5, via Spring Data Neo4j                                      |
 | Frontend        | React + Vite, React Router (`react-router-dom`)                     |
 | API docs        | springdoc-openapi 3.2.1 (Swagger UI)                                      |
+| API authorization | Spring Security, BCrypt, signed JWT |
 | Boilerplate     | Lombok                                                              |
 | Data prep       | Python 3 (`databases/dataset/requirements.txt`)                     |
 | Local infra     | Docker Compose (development only)                                   |

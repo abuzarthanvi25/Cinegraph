@@ -35,6 +35,17 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, message);
     }
 
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ErrorResponse> badInput(IllegalArgumentException ex) {
+        return build(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    @ExceptionHandler({org.neo4j.driver.exceptions.ServiceUnavailableException.class,
+                        com.mongodb.MongoTimeoutException.class})
+    public ResponseEntity<ErrorResponse> unavailable(Exception ex) {
+        return build(HttpStatus.SERVICE_UNAVAILABLE, "Database temporarily unavailable");
+    }
+
     // Anything unexpected -> 500. Log the details, but don't leak them to the client.
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleUnexpected(Exception ex) {

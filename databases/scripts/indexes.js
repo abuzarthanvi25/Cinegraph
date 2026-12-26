@@ -1,0 +1,13 @@
+// Run in mongosh against the selected CineGraph database (not admin).
+db.ratings.createIndex({genres:1,ratedAt:1})
+db.ratings.createIndex({userId:1,ratedAt:-1})
+db.ratings.createIndex({movieId:1})
+db.ratings.createIndex({userId:1,movieId:1},{unique:true})
+db.movies.createIndex({genres:1,releaseYear:1})
+db.movies.createIndex({"movieRoles.personId":1})
+db.movies.createIndex({title:"text"})
+db.people.createIndex({name:"text"})
+db.people.createIndex({"knownFor.movieId":1})
+db.users.createIndex({username:1},{unique:true})
+db.movies.createIndex({imdbId:1},{unique:true,partialFilterExpression:{imdbId:{$type:"string"}}})
+db.pending_sync.createIndex({sequence:1},{unique:true,partialFilterExpression:{sequence:{$type:"number"}}})
