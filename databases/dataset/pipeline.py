@@ -2,9 +2,9 @@
 """Offline MovieLens/IMDb preparation. Standard library only; no application database needed."""
 import argparse
 import csv
-import dbm
 import gzip
 import hashlib
+import importlib
 import json
 import re
 import uuid
@@ -28,10 +28,26 @@ def encoded(value):
     return json.dumps(value, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
 
 
+# dbm backends to try, fastest first. dbm.ndbm (the macOS default) is left out on purpose:
+# it fails with "HASH: Out of overflow pages" once it holds millions of ratings.
+DBM_BACKENDS = ('dbm.gnu', 'dbm.sqlite3', 'dbm.dumb')
+
+
+def open_dbm(path):
+    """Create a new dbm file with the first backend this Python has."""
+    for name in DBM_BACKENDS:
+        try:
+            module = importlib.import_module(name)
+        except ImportError:
+            continue
+        return module.open(str(path), 'n')
+    raise RuntimeError('No usable dbm backend found')
+
+
 class DiskMap:
     """Disk-backed key/value staging for ratings, not an SQL application store."""
     def __init__(self, path):
-        self.store = dbm.open(str(path), 'n')
+        self.store = open_dbm(path)
 
     def get(self, key, default=None):
         value = self.store.get(str(key).encode())
