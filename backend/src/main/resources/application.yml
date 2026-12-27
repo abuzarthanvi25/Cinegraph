@@ -3,5 +3,23 @@ spring:
     name: cinegraph-backend
   profiles:
     default: dev
+  neo4j:
+    connection-timeout: 5s
+    max-transaction-retry-time: 5s
+    pool:
+      connection-acquisition-timeout: 8s
+
 server:
   port: 8080
+
+cinegraph:
+  jwt:
+    # HS256 signing secret (at least 32 bytes in production; ephemeral key in dev if blank)
+    secret: ${JWT_SECRET:}
+    # Access token lifetime in seconds (15 minutes per decision D-2)
+    expiration-seconds: ${JWT_EXPIRATION_SECONDS:900}
+  admin:
+    username: ${ADMIN_USERNAME:}
+    password: ${ADMIN_PASSWORD:}
+  imdb:
+    ratings-file: ${IMDB_RATINGS_FILE:}
