@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "title": "Person",
+  "required": [
+    "_id",
+    "name",
+    "birthYear",
+    "deathYear",
+    "knownFor"
+  ],
+  "properties": {
+    "_id": {
+      "type": "string",
+      "pattern": "^nm[0-9]{7,}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "birthYear": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "deathYear": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "knownFor": {
+      "type": "array",
+      "maxItems": 5
+    }
+  }
+}

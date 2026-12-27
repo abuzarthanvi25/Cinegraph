@@ -1,0 +1,188 @@
+{
+  "pipelineVersion": "2.0.0",
+  "schemaVersion": "revised-uml-2.0",
+  "dataset": "movielens-latest-small",
+  "startedAt": "2026-12-26T15:17:45.800058+00:00",
+  "finishedAt": "2026-12-26T15:17:51.030691+00:00",
+  "status": "PASS",
+  "scope": "OFFLINE export validation, not live database synchronisation or final UML approval",
+  "sampling": {
+    "maxUsers": 0,
+    "seed": "cinegraph-1",
+    "method": "stable SHA-256 user ranking; all valid ratings retained for chosen users"
+  },
+  "counts": {
+    "movies": 9742,
+    "users": 610,
+    "ratings": 100836,
+    "people": 3,
+    "movieRoles": 3
+  },
+  "imdbCoverage": {
+    "linkedMovies": 9742,
+    "matchedIMDbBasics": 156,
+    "withIMDbVotes": 504,
+    "moviesWithMovieRoles": 2
+  },
+  "checks": {
+    "nonemptyCore": true,
+    "ratingCountMatchesStats": true,
+    "ratingSumMatchesStats": true,
+    "rejectRateWithinThreshold": true,
+    "usersExportCountsMatch": true,
+    "moviesExportCountsMatch": true,
+    "peopleExportCountsMatch": true,
+    "ratingsExportCountsMatch": true,
+    "movieRoleExportCountsMatch": true
+  },
+  "counters": {
+    "export:cleaned/movies": 9742,
+    "export:cleaned/people": 3,
+    "export:cleaned/ratings": 100836,
+    "export:cleaned/users": 610,
+    "export:mongo/movies": 9742,
+    "export:mongo/people": 3,
+    "export:mongo/ratings": 100836,
+    "export:mongo/users": 610,
+    "export:neo4j/movieRoles": 3,
+    "export:neo4j/movies": 9742,
+    "export:neo4j/people": 3,
+    "export:neo4j/ratings": 100836,
+    "export:neo4j/users": 610,
+    "movieRolesDroppedMissingPerson": 20,
+    "outOfScopeMovieRoles": 7,
+    "principalRowsMerged": 5,
+    "read:links.csv": 9742,
+    "read:movies.csv": 9742,
+    "read:name.basics.tsv": 3,
+    "read:ratings.csv": 100836,
+    "read:title.basics.tsv": 156,
+    "read:title.principals.tsv": 35,
+    "read:title.ratings.tsv": 504
+  },
+  "rejectedFraction": 0.0,
+  "warnings": [
+    "Incomplete IMDb enrichment; missing fields remain null. Full integration is not proven.",
+    "Unresolved person references excluded from BOTH database outputs; see counters."
+  ],
+  "sourceProvenance": {
+    "warning": "REAL BUT PARTIAL PREFIX SAMPLE",
+    "files": [
+      {
+        "source": "https://datasets.imdbws.com/title.basics.tsv.gz",
+        "scannedPrefixRows": 30000,
+        "retainedRows": 156,
+        "completeSource": false
+      },
+      {
+        "source": "https://datasets.imdbws.com/title.ratings.tsv.gz",
+        "scannedPrefixRows": 30000,
+        "retainedRows": 504,
+        "completeSource": false
+      },
+      {
+        "source": "https://datasets.imdbws.com/title.principals.tsv.gz",
+        "scannedPrefixRows": 30000,
+        "retainedRows": 35,
+        "completeSource": false
+      },
+      {
+        "source": "https://datasets.imdbws.com/name.basics.tsv.gz",
+        "scannedPrefixRows": 30000,
+        "retainedRows": 3,
+        "completeSource": false
+      }
+    ]
+  },
+  "inputs": [
+    {
+      "name": "movies.csv",
+      "bytes": 494431,
+      "sha256": "5a5f32dd9bb3797b8e728a1b98958789d2b13f294a69fdfbc5727f8a9611aa07"
+    },
+    {
+      "name": "links.csv",
+      "bytes": 197979,
+      "sha256": "97ad18e4e56a09363c65676b6cb3482ce3e2cea2372a24620c1599c843325f31"
+    },
+    {
+      "name": "ratings.csv",
+      "bytes": 2483723,
+      "sha256": "aa289ca83157595d0df6aea1be6a4ded676ddc4385472e8313a8ed9805352646"
+    },
+    {
+      "name": "title.basics.tsv",
+      "bytes": 13167,
+      "sha256": "21d1fd229eea6f4a647ea2f1a55224c4316e1e83eca4313b699ad085a26d09ca"
+    },
+    {
+      "name": "title.ratings.tsv",
+      "bytes": 10483,
+      "sha256": "75818d7f6c544213639bbf32324c6fec61deb9d8e1205dff92abfd25fbb9a997"
+    },
+    {
+      "name": "title.principals.tsv",
+      "bytes": 1797,
+      "sha256": "9a6a4499661e1e1b8e7e84987e256021dd507bcb3b7d1505c453d197292a6d2d"
+    },
+    {
+      "name": "name.basics.tsv",
+      "bytes": 338,
+      "sha256": "1d1b34bf9ca2fdfc252bdcf6c0d4a4abf7815dc6e7aa40b5f2b61e0fb8272a98"
+    }
+  ],
+  "exports": {
+    "mongo/movies.jsonl": {
+      "bytes": 2406779,
+      "sha256": "6bd55dbca578b5fc831315f7039570d343d8654fb1d8fa014fd3c787edbc1fa8"
+    },
+    "mongo/people.jsonl": {
+      "bytes": 489,
+      "sha256": "af71638c2891f650192378bd3ea9587ea5c1b7e82bde3a47d76c2d217fe56a25"
+    },
+    "mongo/ratings.jsonl": {
+      "bytes": 24581683,
+      "sha256": "eb64e949349b4d19156f9b1beca9670c5fbcb4e48919c97d783ab4abb8d116e1"
+    },
+    "mongo/users.jsonl": {
+      "bytes": 115290,
+      "sha256": "5afe56da2d24a2516a7cab66e20e6bae20b167ed20d9e8261d6d6a13b5dd9cc2"
+    },
+    "neo4j/movieRoles.jsonl": {
+      "bytes": 177,
+      "sha256": "10de4b755fa182f8c74cb86f6f736ec5f6156a104fd896bf877171b33534b4f4"
+    },
+    "neo4j/movies.jsonl": {
+      "bytes": 598403,
+      "sha256": "75820431fd72dcee2b78b252e38f453ef5dee4eb4babed8103eb3299d6f68367"
+    },
+    "neo4j/people.jsonl": {
+      "bytes": 197,
+      "sha256": "297f0bcfd1b3f043b9aa2df9dafa5281d9dfd88e97c79306b9f5dd65205bb2b6"
+    },
+    "neo4j/ratings.jsonl": {
+      "bytes": 7868092,
+      "sha256": "0d451f0ee265c51c5052da8837bded4b0d3efce7d7482003780a6257f2fb4d44"
+    },
+    "neo4j/users.jsonl": {
+      "bytes": 28060,
+      "sha256": "0ac96a01f51a2135c08945477c130da8958edd6bbe90b7bbb92203cf661724ae"
+    },
+    "cleaned/movies.jsonl": {
+      "bytes": 2406779,
+      "sha256": "6bd55dbca578b5fc831315f7039570d343d8654fb1d8fa014fd3c787edbc1fa8"
+    },
+    "cleaned/people.jsonl": {
+      "bytes": 489,
+      "sha256": "af71638c2891f650192378bd3ea9587ea5c1b7e82bde3a47d76c2d217fe56a25"
+    },
+    "cleaned/ratings.jsonl": {
+      "bytes": 23573323,
+      "sha256": "c133f5b6163e905633e8035fe813d5d8c81840fed4fca1ca5e78a3e727b017a6"
+    },
+    "cleaned/users.jsonl": {
+      "bytes": 109190,
+      "sha256": "0ef6f292d12f1527c81cafc0d43e236fa55b8ab8ca828c9e4206b33837259487"
+    }
+  }
+}
