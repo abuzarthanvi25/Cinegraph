@@ -41,6 +41,15 @@ A successful run produces:
 embedded/graph roles, counts and statistics. It also checks uniqueness and changed-file hashes.
 A PASS describes these offline checks. It is not approval of the UML or evidence of live sync.
 
+## Synthetic fixture
+
+```bash
+python databases/tests/fixture.py /tmp/cinegraph-fixture   # prints the run folder
+```
+
+Four movies, two users, six ratings and five people with known answers. Use it for a fast local
+load (`databases/import/README.md`) instead of a real sample.
+
 ## Full proposed load
 
 ```bash
@@ -52,8 +61,11 @@ python databases/dataset/verify.py --run databases/dataset/runs/full
 Full IMDb downloads and 32M ratings are large. Reserve space for raw files, staging and
 three export copies. Omit `--max-users` to retain every valid user. User sampling scans ratings
 twice and chooses users by stable SHA-256 ranking, retaining their entire valid rating history.
-Users and catalogue metadata are kept in memory; ratings use disk. Prefer
-Linux/GNU dbm for the full run: fallback dbm backends may materialise their key list.
+Users and catalogue metadata are kept in memory; ratings use disk through Python's `dbm`.
+The first available backend is used: `dbm.gnu`, then `dbm.sqlite3` (Python 3.13+), then
+`dbm.dumb`. The macOS default `dbm.ndbm` is skipped because it overflows on large runs.
+`dbm.dumb` works everywhere but is slow on the full run (verification ~16 min); on macOS
+use Python 3.13+ or `brew install python-gdbm@3.12` for a faster backend.
 
 Output directories must be new; no raw data or past run is overwritten. `--require-imdb`
 checks file presence, not enrichment coverage. Default rejected-row tolerance is zero. Review

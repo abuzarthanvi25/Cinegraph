@@ -202,7 +202,7 @@ note right of Rating : {at most one Rating\nper User and Movie}
 
 | Embedded | Inside | Size | Kept in sync by |
 |---|---|---|---|
-| movieRoles[] | movies | no cap; naturally small (~100 roles ≈ 9 KB, estimate) | person edit (27): `updateMany` on `movies.movieRoles` |
+| movieRoles[] | movies | no cap; naturally small (measured on full data: max 14 roles, avg 10.4, largest movie document 1.5 KB) | person edit (27): `updateMany` on `movies.movieRoles` |
 | ratingStats | movies | 1 | every rating change (10, 15, 16, 26), in the **same transaction** as the rating |
 | title, genres[] | ratings | 2 fields | movie edit (24): `updateMany` on `ratings` |
 | knownFor[] | people | ≤ 5 (feature: "five best-known movies") | movie edit (24): update title; movie delete (25): `$pull`. The choice of the 5 movies is a snapshot from the ETL |

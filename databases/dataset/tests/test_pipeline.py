@@ -1,7 +1,7 @@
 import csv,json,sys,tempfile,unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from pipeline import run,imdb_id,digest
+from pipeline import run,imdb_id,digest,DiskMap
 from verify import verify
 
 def write(raw,name,fields,data):
@@ -87,6 +87,29 @@ class PipelineTests(unittest.TestCase):
         report['exports']['neo4j/ratings.jsonl']['sha256']=digest(p)
         (out/'validation_report.json').write_text(json.dumps(report))
         self.assertEqual(verify(out)['status'],'FAIL')
+    def test_rating_copy_mismatch_detected(self):
+        # A rating's title must equal its movie's title (copy made at write time).
+        self.go()
+        out = self.root / 'out'
+        path = out / 'mongo/ratings.jsonl'
+        data = [json.loads(line) for line in path.read_text().splitlines()]
+        data[0]['title'] = 'Wrong title'
+        path.write_text(''.join(json.dumps(r) + '\n' for r in data))
+        report = json.loads((out / 'validation_report.json').read_text())
+        report['exports']['mongo/ratings.jsonl']['sha256'] = digest(path)
+        (out / 'validation_report.json').write_text(json.dumps(report))
+        result = verify(out)
+        self.assertEqual(result['status'], 'FAIL')
+        self.assertTrue(any('catalogue copies differ' in e for e in result['errors']))
+    def test_disk_map_never_uses_ndbm(self):
+        # macOS ndbm overflows on large runs; the C module behind it is _dbm.
+        store = DiskMap(self.root / 'staging')
+        try:
+            self.assertNotEqual(type(store.store).__module__, '_dbm')
+            store.put('k', {'v': 1})
+            self.assertEqual(store.get('k'), {'v': 1})
+        finally:
+            store.close()
     def test_tsv_json_quotes_preserved(self):
         write(self.raw,'title.principals.tsv',['tconst','ordering','nconst','category','characters'],
               [['tt0114709',1,'nm0000001','actor',json.dumps(['A "quoted" role','Other'])]])
