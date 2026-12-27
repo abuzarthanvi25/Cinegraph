@@ -28,7 +28,6 @@ def mongo(root,report,db_name,digest):
             for batch in batches(root/'mongo'/(name+'.jsonl'),decode=json_util.loads):
                 db[name].bulk_write([ReplaceOne({'_id':d['_id']},d,upsert=True) for d in batch],ordered=True)
             if db[name].count_documents({})!=report['counts'][name]:raise ValueError('Count mismatch: '+name)
-        db.ratings.create_index([('userId',1),('movieId',1)],unique=True)
         db.ratings.create_index([('genres',1),('ratedAt',1)])
         db.ratings.create_index([('userId',1),('ratedAt',-1)])
         db.ratings.create_index('movieId')
