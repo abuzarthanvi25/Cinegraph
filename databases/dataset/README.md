@@ -10,21 +10,21 @@ python -m unittest discover -s databases/dataset/tests -v
 ```
 
 Tests create tiny synthetic inputs in temporary folders. Raw/downloaded and transformed data
-must stay out of Git. The real pilot report is in `docs/data/real-pilot-report.json`.
+must stay out of Git.
 
-## Download and validate a real development sample
+## Download and validate a development sample
+
+MovieLens latest-small (about 100k ratings) with the full IMDb files:
 
 ```bash
-python databases/dataset/download_sources.py --out databases/dataset/raw/dev --movielens small
-python databases/dataset/fetch_imdb_pilot.py --raw databases/dataset/raw/dev --rows 30000
+python databases/dataset/download_sources.py --out databases/dataset/raw/dev --movielens small --imdb full
 python databases/dataset/pipeline.py --raw databases/dataset/raw/dev --out databases/dataset/runs/dev --dataset movielens-latest-small --require-imdb
 python databases/dataset/verify.py --run databases/dataset/runs/dev
 ```
 
-The pilot fetcher reads only the first 30,000 rows of each IMDb source and keeps matching
-records. It is intentionally incomplete and writes provenance saying so. This is a parsing,
-matching and integrity test, not full filmography validation. Changing source snapshots can
-change counts: input digests identify the exact tested bytes.
+Full IMDb files are needed even for the small sample: a partial IMDb file drops almost all
+people and roles. Changing source snapshots can change counts: input digests identify the
+exact tested bytes.
 
 A successful run produces:
 
@@ -50,8 +50,7 @@ python databases/dataset/verify.py --run databases/dataset/runs/full
 ```
 
 Full IMDb downloads and 32M ratings are large. Reserve space for raw files, staging and
-three export copies. The 32M run's duration, final storage and rating count are not measured
-by the small pilot. Omit `--max-users` to retain every valid user. User sampling scans ratings
+three export copies. Omit `--max-users` to retain every valid user. User sampling scans ratings
 twice and chooses users by stable SHA-256 ranking, retaining their entire valid rating history.
 Users and catalogue metadata are kept in memory; ratings use disk. Prefer
 Linux/GNU dbm for the full run: fallback dbm backends may materialise their key list.
@@ -79,6 +78,5 @@ No fixed claim of 2.4M ratings, 0.75 GB or a complete cast should replace measur
 - All retained ratings/users go to both stores. No hidden >=100-rating graph-only cohort.
 - No runtime collection/database joins. Linking source files happens offline before ingestion.
 
-See the [data contract](../../docs/data/CONTRACT.md),
-[alignment review](../../docs/data/UML_ALIGNMENT.md) and
+See the [data contract](../../docs/data/CONTRACT.md) and
 [database loader](../import/README.md).

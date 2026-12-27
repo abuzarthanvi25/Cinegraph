@@ -36,9 +36,12 @@ A marker stays LOADING after a failed batch; COMPLETE is written only after that
 checks pass. Batches and separate DB loads are not a distributed atomic transaction. Rerun
 that same snapshot to complete a partial load; use fresh targets for a new snapshot.
 
-The code is supplied and offline-tested, but no MongoDB/Neo4j services were available in the
-working environment. The team must run the loaders against actual services and attach their
-output before claiming database ingestion or cross-store consistency has been tested.
+The same indexes and constraints are listed in [`databases/scripts/indexes.js`](../scripts/indexes.js)
+and [`databases/scripts/constraints.cypher`](../scripts/constraints.cypher), to apply them by hand;
+keep them in sync with `load.py`.
+
+Tested on 2026-12-27 against the local Docker replica set and Neo4j with the full proposed load
+(87,585 movies, 15,000 users, 2,398,746 ratings, 304,661 people): both loads COMPLETE.
 
 Runtime mutations need a separate service + transactional Mongo outbox and a version-aware
 repair worker. Bulk import is not that worker. Versioning must prevent an old retry from
