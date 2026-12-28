@@ -1,6 +1,7 @@
 package it.unipi.lsmdb.cinegraph.config;
 
 import com.mongodb.MongoTimeoutException;
+import it.unipi.lsmdb.cinegraph.repository.mongo.CatalogueRepository;
 import it.unipi.lsmdb.cinegraph.repository.mongo.UserRepository;
 import it.unipi.lsmdb.cinegraph.service.TokenService;
 import org.bson.Document;
@@ -53,13 +54,12 @@ class SecurityConfigTests {
     @MockitoBean
     private UserRepository users;
 
+    // The real CatalogueController serves /api/movies; mock its data so no database is needed.
+    @MockitoBean
+    private CatalogueRepository catalogue;
+
     @RestController
     static class ProbeController {
-        @GetMapping("/api/movies")
-        Map<String, String> movies() {
-            return Map.of("ok", "movies");
-        }
-
         @GetMapping("/api/users/me")
         Map<String, String> me(Principal principal) {
             return Map.of("userId", principal.getName());
@@ -126,7 +126,7 @@ class SecurityConfigTests {
 
         mvc.perform(get("/api/movies"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.ok").value("movies"));
+                .andExpect(jsonPath("$").isArray());
 
         verifyNoInteractions(users);
     }
