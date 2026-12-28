@@ -1,6 +1,5 @@
 // All HTTP requests use the same origin. Vite proxies /api during development.
-export const TOKEN_KEY = 'cinegraph.token'
-export const SESSION_EXPIRED = 'cinegraph:session-expired'
+import { SESSION_EXPIRED, TOKEN_KEY } from '../constants.js'
 
 export class ApiError extends Error {
   constructor(status, message) {

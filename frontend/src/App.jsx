@@ -4,9 +4,7 @@ import Layout from './components/Layout'
 import Guard from './components/Guard'
 import PendingPage from './components/PendingPage'
 import HomePage from './pages/HomePage'
-
-const analystRoles = ['ANALYST', 'ADMIN']
-const adminRoles = ['ADMIN']
+import { ADMIN_ROLES, ANALYST_ROLES } from './constants'
 
 // Route skeleton: future migration steps replace placeholders with their actual pages.
 export default function App() {
@@ -23,11 +21,11 @@ export default function App() {
             <Route path="/register" element={<PendingPage title="Create account" />} />
             <Route path="/for-you" element={<Guard><PendingPage title="For you" /></Guard>} />
             <Route path="/account" element={<Guard><PendingPage title="My account" /></Guard>} />
-            <Route path="/insights" element={<Guard roles={analystRoles}><PendingPage title="Insights" /></Guard>} />
-            <Route path="/talent" element={<Guard roles={analystRoles}><PendingPage title="Talent" /></Guard>} />
-            <Route path="/admin" element={<Guard roles={adminRoles}><PendingPage title="Administration" /></Guard>} />
-            <Route path="/admin/movies/:id" element={<Guard roles={adminRoles}><PendingPage title="Edit movie" /></Guard>} />
-            <Route path="/admin/operations" element={<Guard roles={adminRoles}><PendingPage title="Operations" /></Guard>} />
+            <Route path="/insights" element={<Guard roles={ANALYST_ROLES}><PendingPage title="Insights" /></Guard>} />
+            <Route path="/talent" element={<Guard roles={ANALYST_ROLES}><PendingPage title="Talent" /></Guard>} />
+            <Route path="/admin" element={<Guard roles={ADMIN_ROLES}><PendingPage title="Administration" /></Guard>} />
+            <Route path="/admin/movies/:id" element={<Guard roles={ADMIN_ROLES}><PendingPage title="Edit movie" /></Guard>} />
+            <Route path="/admin/operations" element={<Guard roles={ADMIN_ROLES}><PendingPage title="Operations" /></Guard>} />
             <Route path="*" element={<PendingPage title="Page not found" unavailable />} />
           </Route>
         </Routes>
