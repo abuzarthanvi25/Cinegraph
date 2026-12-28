@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Chip from './Chip'
+import SearchInput from './SearchInput'
 import { GENRES } from '../constants'
 
 const MIN_RATINGS = [['', 'Any'], ['10', '10+'], ['50', '50+'], ['500', '500+']]
@@ -23,8 +24,8 @@ export default function CatalogueFilters({ initial, onApply, onReset }) {
 
       <label>
         Title
-        <input type="search" value={draft.q} placeholder="Search titles"
-          onChange={event => set('q', event.target.value)} />
+        <SearchInput value={draft.q} placeholder="Search titles" label="Search titles"
+          onChange={value => set('q', value)} onClear={() => set('q', '')} />
       </label>
 
       <fieldset>

@@ -36,7 +36,8 @@ export default function PersonDetail({ id }) {
               <StatTile label="Known for" value={p.knownFor.length} detail="titles" />
             </div>
 
-            <h2>Known for</h2>
+            <h2 className="with-subtitle">Known for</h2>
+            <p className="muted subtitle">Their most-voted catalogue movies on IMDb (up to 5)</p>
             {p.knownFor.length === 0 && <p className="muted">No known-for titles.</p>}
             <div className="known-for">
               {p.knownFor.map(k => (

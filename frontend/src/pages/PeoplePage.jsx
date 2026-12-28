@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { getPeople } from '../api/catalogue'
 import { PAGE_SIZE } from '../constants'
 import { Pager, Status, useLoad } from '../components/Shared'
 import PersonDetail from '../components/PersonDetail'
+import SearchInput from '../components/SearchInput'
 import { initials, lifespan, toPage } from '../components/format'
 
 // List on the left, selected person on the right (/people/:id). The search stays in the URL.
@@ -13,12 +15,6 @@ export default function PeoplePage() {
   const page = toPage(params.get('page'))
   const list = useLoad(() => getPeople({ q, page, size: PAGE_SIZE }), [q, page])
   const search = params.toString() ? `?${params}` : ''
-
-  function submit(event) {
-    event.preventDefault()
-    const value = new FormData(event.currentTarget).get('q').trim()
-    setParams(value ? { q: value } : {})
-  }
 
   function goTo(nextPage) {
     const next = new URLSearchParams(params)
@@ -34,10 +30,7 @@ export default function PeoplePage() {
           <h2>People</h2>
           <span className="muted">Actors and directors</span>
         </div>
-        <form onSubmit={submit} role="search">
-          <input key={q} name="q" type="search" defaultValue={q} placeholder="Search people"
-            aria-label="Search people" />
-        </form>
+        <PeopleSearch key={q} initial={q} onSearch={value => setParams(value ? { q: value } : {})} />
 
         <Status state={list} empty="No people found.">
           {people => (
@@ -48,10 +41,11 @@ export default function PeoplePage() {
                     <Link className={`person-row${person.id === id ? ' active' : ''}`}
                       to={`/people/${encodeURIComponent(person.id)}${search}`}>
                       <span className="avatar" aria-hidden="true">{initials(person.name)}</span>
-                      <span>
+                      <span className="person-text">
                         <strong>{person.name}</strong>
                         <small className="muted">{lifespan(person)}</small>
                       </span>
+                      <span className="chevron" aria-hidden="true">›</span>
                     </Link>
                   </li>
                 ))}
@@ -70,5 +64,22 @@ export default function PeoplePage() {
         </section>
       )}
     </div>
+  )
+}
+
+// Keyed by the URL query, so going back in history refills the box.
+function PeopleSearch({ initial, onSearch }) {
+  const [value, setValue] = useState(initial)
+
+  function submit(event) {
+    event.preventDefault()
+    onSearch(value.trim())
+  }
+
+  return (
+    <form onSubmit={submit} role="search">
+      <SearchInput value={value} onChange={setValue} placeholder="Search people" label="Search people"
+        onClear={() => { setValue(''); onSearch('') }} />
+    </form>
   )
 }
