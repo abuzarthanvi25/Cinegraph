@@ -12,3 +12,12 @@ export const SESSION_EXPIRED = 'cinegraph:session-expired'
 export const ROLES = ['USER', 'ANALYST', 'ADMIN']
 export const ANALYST_ROLES = ['ANALYST', 'ADMIN']
 export const ADMIN_ROLES = ['ADMIN']
+
+// MovieLens genre list, used by the catalogue filters.
+export const GENRES = [
+  'Action', 'Adventure', 'Animation', 'Children', 'Comedy', 'Crime', 'Documentary', 'Drama',
+  'Fantasy', 'Film-Noir', 'Horror', 'IMAX', 'Musical', 'Mystery', 'Romance', 'Sci-Fi',
+  'Thriller', 'War', 'Western',
+]
+
+export const PAGE_SIZE = 20
