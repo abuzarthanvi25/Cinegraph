@@ -1,14 +1,15 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { allowed } from '../context/session'
+import { ADMIN_ROLES, ANALYST_ROLES } from '../constants'
 import { useState } from 'react'
 
 export default function Layout() {
   const { account, checking, logout, sessionError } = useAuth()
   const [title, setTitle] = useState('')
   const navigate = useNavigate()
-  const analyst = allowed(account?.role, ['ANALYST', 'ADMIN'])
-  const admin = account?.role === 'ADMIN'
+  const analyst = allowed(account?.role, ANALYST_ROLES)
+  const admin = allowed(account?.role, ADMIN_ROLES)
 
   function search(event) {
     event.preventDefault()

@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { tokenClaims, allowed } from '../src/context/session.js'
+import { ADMIN_ROLES, ANALYST_ROLES } from '../src/constants.js'
 
 // Synthetic claims, not signed credentials. The backend verifies the real signature.
 function jwt(payload) {
@@ -21,9 +22,9 @@ test('expired, malformed, missing subject and unexpected roles are rejected', ()
 
 test('role hierarchy matches backend route definitions', () => {
   assert.equal(allowed('USER'), true)
-  assert.equal(allowed('USER', ['ANALYST', 'ADMIN']), false)
-  assert.equal(allowed('ANALYST', ['ANALYST', 'ADMIN']), true)
-  assert.equal(allowed('ANALYST', ['ADMIN']), false)
-  assert.equal(allowed('ADMIN', ['ANALYST', 'ADMIN']), true)
+  assert.equal(allowed('USER', ANALYST_ROLES), false)
+  assert.equal(allowed('ANALYST', ANALYST_ROLES), true)
+  assert.equal(allowed('ANALYST', ADMIN_ROLES), false)
+  assert.equal(allowed('ADMIN', ANALYST_ROLES), true)
   assert.equal(allowed(null), false)
 })

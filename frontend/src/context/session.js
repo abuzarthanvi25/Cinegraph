@@ -1,4 +1,4 @@
-export const ROLES = ['USER', 'ANALYST', 'ADMIN']
+import { ROLES } from '../constants.js'
 
 // Decoding is for UI expiry/role handling only, not signature verification.
 // Spring Security is the authority for access to all API endpoints.

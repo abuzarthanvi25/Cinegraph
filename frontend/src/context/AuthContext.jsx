@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { authenticate, me } from '../api/session'
-import { SESSION_EXPIRED, TOKEN_KEY } from '../api/client'
+import { SESSION_EXPIRED, TOKEN_KEY } from '../constants'
 import { tokenClaims } from './session'
 
 const AuthContext = createContext(null)

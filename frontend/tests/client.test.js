@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { apiGet, request, query, TOKEN_KEY, SESSION_EXPIRED, ApiError } from '../src/api/client.js'
+import { apiGet, request, query, ApiError } from '../src/api/client.js'
+import { TOKEN_KEY, SESSION_EXPIRED } from '../src/constants.js'
 
 const original = globalThis.fetch
 let store
