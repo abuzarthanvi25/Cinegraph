@@ -3,7 +3,8 @@ import { AuthProvider } from './context/AuthContext'
 import Layout from './components/Layout'
 import Guard from './components/Guard'
 import PendingPage from './components/PendingPage'
-import HomePage from './pages/HomePage'
+import CataloguePage from './pages/CataloguePage'
+import PeoplePage from './pages/PeoplePage'
 import { ADMIN_ROLES, ANALYST_ROLES } from './constants'
 
 // Route skeleton: future migration steps replace placeholders with their actual pages.
@@ -13,10 +14,10 @@ export default function App() {
       <AuthProvider>
         <Routes>
           <Route element={<Layout />}>
-            <Route path="/" element={<HomePage />} />
+            <Route path="/" element={<CataloguePage />} />
             <Route path="/movies/:id" element={<PendingPage title="Movie details" />} />
-            <Route path="/people" element={<PendingPage title="People" />} />
-            <Route path="/people/:id" element={<PendingPage title="Person details" />} />
+            <Route path="/people" element={<PeoplePage />} />
+            <Route path="/people/:id" element={<PeoplePage />} />
             <Route path="/login" element={<PendingPage title="Log in" />} />
             <Route path="/register" element={<PendingPage title="Create account" />} />
             <Route path="/for-you" element={<Guard><PendingPage title="For you" /></Guard>} />
