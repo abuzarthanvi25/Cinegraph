@@ -1,6 +1,7 @@
 package it.unipi.lsmdb.cinegraph.config;
 
 import com.mongodb.MongoTimeoutException;
+import it.unipi.lsmdb.cinegraph.repository.mongo.AnalyticsRepository;
 import it.unipi.lsmdb.cinegraph.repository.mongo.CatalogueRepository;
 import it.unipi.lsmdb.cinegraph.repository.mongo.UserRepository;
 import it.unipi.lsmdb.cinegraph.service.TokenService;
@@ -58,6 +59,10 @@ class SecurityConfigTests {
     @MockitoBean
     private CatalogueRepository catalogue;
 
+    // The real AnalyticsController serves /api/insights/demand-trend; mock its data so no database is needed.
+    @MockitoBean
+    private AnalyticsRepository analytics;
+
     @RestController
     static class ProbeController {
         @GetMapping("/api/users/me")
@@ -83,11 +88,6 @@ class SecurityConfigTests {
         @DeleteMapping("/api/users/me/watchlist/1")
         Map<String, String> removeWatchlist(Principal principal) {
             return Map.of("removed", principal.getName());
-        }
-
-        @GetMapping("/api/insights/demand-trend")
-        Map<String, String> insights() {
-            return Map.of("ok", "insights");
         }
 
         @PostMapping("/api/insights/probe")
