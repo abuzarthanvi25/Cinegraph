@@ -77,10 +77,10 @@ public class AnalyticsRepository {
                 new Document("$divide", List.of(
                         new Document("$subtract", List.of("$ratings", "$previousRatings")),
                         "$previousRatings"))));
-        Document growthPct = new Document("$cond", List.of(
+        Document growthPct = cond(
                 new Document("$gt", List.of("$previousRatings", 0)),
                 growthFormula,
-                null));
+                null);
         pipeline.add(stage("$set", new Document("growthPct", growthPct)));
 
         // Drop the (from - 1) baseline year now that year-over-year growth has been computed.
@@ -150,10 +150,10 @@ public class AnalyticsRepository {
 
     List<Document> buildSupplyPipeline(int from, int to, int minTitles) {
         Document yearFilter = new Document("releaseYear", new Document("$gte", from).append("$lte", to));
-        Document weightedAvg = new Document("$cond", List.of(
+        Document weightedAvg = cond(
                 new Document("$gt", List.of("$ratings", 0)),
                 new Document("$divide", List.of("$total", "$ratings")),
-                null));
+                null);
 
         return List.of(
                 stage("$match", yearFilter),
@@ -228,10 +228,10 @@ public class AnalyticsRepository {
         Document matchingRoles = new Document("$filter", new Document("input", "$movieRoles")
                 .append("as", "r")
                 .append("cond", new Document("$eq", List.of("$$r.roleType", role))));
-        Document weightedAvg = new Document("$cond", List.of(
+        Document weightedAvg = cond(
                 new Document("$gt", List.of("$ratings", 0)),
                 new Document("$divide", List.of("$total", "$ratings")),
-                null));
+                null);
 
         return List.of(
                 stage("$match", filter),
@@ -267,6 +267,13 @@ public class AnalyticsRepository {
 
     private static Document stage(String operator, Object body) {
         return new Document(operator, body);
+    }
+
+    // Uses MongoDB's document-form $cond (if/then/else) so null branches never hit Java's List.of null restriction.
+    private static Document cond(Document condition, Object thenValue, Object elseValue) {
+        return new Document("$cond", new Document("if", condition)
+                .append("then", thenValue)
+                .append("else", elseValue));
     }
 
     private static Date startOfYearUtc(int year) {
