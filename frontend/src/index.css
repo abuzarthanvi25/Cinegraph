@@ -798,3 +798,61 @@ legend { font-size: 13px; font-weight: 600; color: #565c6a; margin-bottom: 10px;
   .person-hero { gap: 18px; }
   .avatar.large { width: 80px; height: 80px; font-size: 28px; }
 }
+
+/* Analytics & Talent (mock-ups 08 & 09) */
+.insights-page, .talent-page { min-width: 0; }
+.kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
+.kpi-card { min-width: 0; }
+.kpi-card .stat-tile { height: 100%; box-shadow: 0 4px 18px #22243a08; }
+.kpi-card .stat-tile small { text-transform: uppercase; letter-spacing: .05em; font-size: 11px; font-weight: 700; }
+.kpi-card .stat-tile strong { font-size: 22px; line-height: 1.25; overflow-wrap: anywhere; }
+.kpi-positive .stat-tile span { color: #267654; font-weight: 600; }
+.kpi-negative .stat-tile span { color: #a6313b; font-weight: 600; }
+.insights-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.talent-layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.95fr); gap: 20px; align-items: start; }
+.insights-panel, .casting-placeholder { min-width: 0; }
+.insights-filters { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+.insights-filter-row { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; width: 100%; }
+.insights-filter-row label { flex: 0 1 auto; }
+.insights-filter-row input[type=number] { width: 110px; max-width: 140px; }
+.insights-filter-row select { min-width: 130px; }
+.insights-filter-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.genre-picker { border: 1px solid var(--line); border-radius: 8px; background: #faf9f5; padding: 14px; }
+.genre-picker legend { padding: 0 4px; }
+.genre-picker-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.panel-note { margin: 12px 0 0; font-size: 13px; }
+.insights-details { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.insights-details summary { cursor: pointer; font-weight: 600; font-size: 13px; color: #364f75; margin-bottom: 10px; }
+.insights-details summary:focus-visible { outline: 3px solid #bc8621; outline-offset: 3px; border-radius: 4px; }
+.metric-bar-cell { display: flex; align-items: center; gap: 10px; min-width: 130px; }
+.metric-bar { flex: 1; min-width: 68px; height: 10px; border-radius: 999px; background: #eef0f4; overflow: hidden; }
+.metric-bar-fill { height: 100%; border-radius: 999px; }
+.metric-bar-fill.gold { background: var(--gold); }
+.metric-bar-fill.teal { background: #238a72; }
+.rank-badge { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px;
+  border-radius: 6px; background: #f0f1f6; color: #4d5367; font-size: 12px; font-weight: 700; }
+.pending-action { font-size: 12px; padding: 6px 10px; }
+.role-switch { display: inline-flex; background: #eeece6; border: 1px solid #dedbd4; border-radius: 8px; padding: 3px; gap: 4px; }
+.role-switch button { background: transparent; border: 0; color: #4d5367; padding: 8px 14px; border-radius: 6px; font-weight: 600; }
+.role-switch button.selected { background: var(--navy); color: #fff; }
+.talent-person-cell { display: flex; align-items: center; gap: 10px; min-width: 160px; }
+.talent-avatar { width: 34px; height: 34px; font-size: 12px; }
+.rating-score { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.rating-score > span { color: #d4941d; }
+.casting-explainer { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.casting-explainer .path-flow { margin: 12px 0 0; gap: 8px; }
+.casting-explainer .path-flow span { padding: 7px 11px; font-size: 13px; }
+.casting-explainer .path-flow i { font-size: 12px; font-style: normal; font-weight: 600; }
+
+@media (max-width: 1080px) {
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .insights-grid, .talent-layout { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 540px) {
+  .kpi-grid { grid-template-columns: 1fr; }
+  .insights-filter-row label { flex: 1 1 120px; }
+  .insights-filter-row input[type=number] { width: 100%; max-width: none; }
+  .insights-filter-actions { margin-left: 0; width: 100%; }
+  .metric-bar-cell { min-width: 100px; }
+}
