@@ -1,3 +1,4 @@
+import { Suspense, lazy } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import Layout from './components/Layout'
@@ -6,6 +7,12 @@ import PendingPage from './components/PendingPage'
 import CataloguePage from './pages/CataloguePage'
 import PeoplePage from './pages/PeoplePage'
 import { ADMIN_ROLES, ANALYST_ROLES } from './constants'
+
+// Lazy-load analyst pages so Recharts and analytics panels stay out of the main bundle.
+const InsightsPage = lazy(() => import('./pages/InsightsPage'))
+const TalentPage = lazy(() => import('./pages/TalentPage'))
+
+const ROUTE_FALLBACK = <p className="notice" role="status">Loading page…</p>
 
 // Route skeleton: future migration steps replace placeholders with their actual pages.
 export default function App() {
@@ -22,8 +29,16 @@ export default function App() {
             <Route path="/register" element={<PendingPage title="Create account" />} />
             <Route path="/for-you" element={<Guard><PendingPage title="For you" /></Guard>} />
             <Route path="/account" element={<Guard><PendingPage title="My account" /></Guard>} />
-            <Route path="/insights" element={<Guard roles={ANALYST_ROLES}><PendingPage title="Insights" /></Guard>} />
-            <Route path="/talent" element={<Guard roles={ANALYST_ROLES}><PendingPage title="Talent" /></Guard>} />
+            <Route path="/insights" element={(
+              <Guard roles={ANALYST_ROLES}>
+                <Suspense fallback={ROUTE_FALLBACK}><InsightsPage /></Suspense>
+              </Guard>
+            )} />
+            <Route path="/talent" element={(
+              <Guard roles={ANALYST_ROLES}>
+                <Suspense fallback={ROUTE_FALLBACK}><TalentPage /></Suspense>
+              </Guard>
+            )} />
             <Route path="/admin" element={<Guard roles={ADMIN_ROLES}><PendingPage title="Administration" /></Guard>} />
             <Route path="/admin/movies/:id" element={<Guard roles={ADMIN_ROLES}><PendingPage title="Edit movie" /></Guard>} />
             <Route path="/admin/operations" element={<Guard roles={ADMIN_ROLES}><PendingPage title="Operations" /></Guard>} />

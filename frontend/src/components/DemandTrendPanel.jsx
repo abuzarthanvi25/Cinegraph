@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { GENRES } from '../constants'
-import { Chip, DataTable, Status, TrendChart, fmt } from './Shared'
+import { Chip, DataTable, Status, fmt } from './Shared'
+import TrendChart from './TrendChart'
 import { DEFAULT_TREND_GENRES, formatGrowth, pivotTrendRows } from './analyticsHelpers'
 
 const MIN_YEAR = 1800
