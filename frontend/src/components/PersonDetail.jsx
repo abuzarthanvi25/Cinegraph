@@ -33,7 +33,7 @@ export default function PersonDetail({ id }) {
             <div className="stat-grid">
               <StatTile label="Birth year" value={p.birthYear} />
               <StatTile label="Death year" value={p.deathYear} />
-              <StatTile label="Known for" value={p.knownFor.length} detail="titles" />
+              <StatTile label="Known-for titles" value={p.knownFor.length} />
             </div>
 
             <h2 className="with-subtitle">Known for</h2>

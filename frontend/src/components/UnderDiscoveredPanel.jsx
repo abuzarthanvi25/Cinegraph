@@ -168,7 +168,7 @@ export default function UnderDiscoveredPanel({ applied, defaults, state, onApply
             ['id', 'Movie details', (_value, row) => (
               <Link className="button secondary small-action" to={`/movies/${row.id}`}
                 aria-label={`Movie details for ${row.title ?? 'this title'}`}>
-                View
+                Open →
               </Link>
             )],
           ]
