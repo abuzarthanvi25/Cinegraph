@@ -65,17 +65,17 @@ class SecurityConfigTests {
 
     @RestController
     static class ProbeController {
-        @GetMapping("/api/users/me")
+        @GetMapping("/api/users/me/probe")
         Map<String, String> me(Principal principal) {
             return Map.of("userId", principal.getName());
         }
 
-        @PutMapping("/api/users/me")
+        @PutMapping("/api/users/me/probe")
         Map<String, String> updateMe(Principal principal) {
             return Map.of("updated", principal.getName());
         }
 
-        @PatchMapping("/api/users/me")
+        @PatchMapping("/api/users/me/probe")
         Map<String, String> patchMe(Principal principal) {
             return Map.of("patched", principal.getName());
         }
@@ -133,24 +133,24 @@ class SecurityConfigTests {
 
     @Test
     void protectedRoutesRejectMissingMalformedAndExpiredTokens() throws Exception {
-        mvc.perform(get("/api/users/me"))
+        mvc.perform(get("/api/users/me/probe"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status").value(401))
                 .andExpect(jsonPath("$.error").value("Authentication required"));
 
-        mvc.perform(get("/api/users/me").header(HttpHeaders.AUTHORIZATION, "Bearer not.a.validtoken"))
+        mvc.perform(get("/api/users/me/probe").header(HttpHeaders.AUTHORIZATION, "Bearer not.a.validtoken"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("Invalid or expired token"));
 
         // Expired token signed with the valid secret must be rejected with 401
         String expiredToken = signExpiredToken("user-1", "USER", "test-secret-with-at-least-thirty-two-bytes!");
-        mvc.perform(get("/api/users/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + expiredToken))
+        mvc.perform(get("/api/users/me/probe").header(HttpHeaders.AUTHORIZATION, "Bearer " + expiredToken))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("Invalid or expired token"));
 
         // Token signed with a different secret must also be rejected
         var wrongSecret = new TokenService("different-secret-with-at-least-thirty-two-bytes!");
-        mvc.perform(get("/api/users/me")
+        mvc.perform(get("/api/users/me/probe")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + wrongSecret.issue("user-1", "USER")))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("Invalid or expired token"));
@@ -178,7 +178,7 @@ class SecurityConfigTests {
         String analystToken = tokens.issue("analyst-1", "ANALYST");
         String adminToken = tokens.issue("admin-1", "ADMIN");
 
-        mvc.perform(get("/api/users/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + userToken))
+        mvc.perform(get("/api/users/me/probe").header(HttpHeaders.AUTHORIZATION, "Bearer " + userToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.userId").value("user-1"));
 
@@ -209,9 +209,9 @@ class SecurityConfigTests {
 
         mvc.perform(post("/api/users/me/watchlist/1").header(HttpHeaders.AUTHORIZATION, "Bearer " + userToken))
                 .andExpect(status().isOk());
-        mvc.perform(put("/api/users/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + userToken))
+        mvc.perform(put("/api/users/me/probe").header(HttpHeaders.AUTHORIZATION, "Bearer " + userToken))
                 .andExpect(status().isOk());
-        mvc.perform(patch("/api/users/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + userToken))
+        mvc.perform(patch("/api/users/me/probe").header(HttpHeaders.AUTHORIZATION, "Bearer " + userToken))
                 .andExpect(status().isOk());
         mvc.perform(delete("/api/users/me/watchlist/1").header(HttpHeaders.AUTHORIZATION, "Bearer " + userToken))
                 .andExpect(status().isOk());
@@ -224,7 +224,7 @@ class SecurityConfigTests {
         // Historical MovieLens account (passwordHash = "!") must be rejected even if a token existed
         String historicalToken = tokens.issue("viewer-1", "USER");
         when(users.findById("viewer-1")).thenReturn(historicalUser("viewer-1"));
-        mvc.perform(put("/api/users/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + historicalToken))
+        mvc.perform(put("/api/users/me/probe").header(HttpHeaders.AUTHORIZATION, "Bearer " + historicalToken))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("Invalid account"));
 
@@ -254,7 +254,7 @@ class SecurityConfigTests {
         String userToken = tokens.issue("user-1", "USER");
         when(users.findById("user-1")).thenThrow(new MongoTimeoutException("primary unavailable"));
 
-        mvc.perform(put("/api/users/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + userToken))
+        mvc.perform(put("/api/users/me/probe").header(HttpHeaders.AUTHORIZATION, "Bearer " + userToken))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.status").value(503))
                 .andExpect(jsonPath("$.error").value("Authentication database unavailable"));

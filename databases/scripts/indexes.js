@@ -24,3 +24,7 @@ db.people.createIndex({ "knownFor.movieId": 1 });  // update knownFor copies whe
 
 // users
 db.users.createIndex({ username: 1 }, { unique: true });  // login, unique usernames
+
+// Ordered transactional outbox events; counters have no sequence field.
+db.pending_sync.createIndex({ sequence: 1 }, { unique: true, partialFilterExpression: { sequence: { $type: "number" } } });
+db.pending_sync.updateOne({ _id: "sequence" }, { $setOnInsert: { value: NumberLong(0) } }, { upsert: true });

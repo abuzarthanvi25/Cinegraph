@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { allowed } from '../context/session'
 import { ADMIN_ROLES, ANALYST_ROLES } from '../constants'
@@ -8,6 +8,7 @@ export default function Layout() {
   const { account, checking, logout, sessionError } = useAuth()
   const [title, setTitle] = useState('')
   const navigate = useNavigate()
+  const location = useLocation()
   const analyst = allowed(account?.role, ANALYST_ROLES)
   const admin = allowed(account?.role, ADMIN_ROLES)
 
@@ -51,6 +52,9 @@ export default function Layout() {
       </header>
       <main>
         {sessionError && <p className="notice error" role="alert">{sessionError}. Please sign in again.</p>}
+        {location.state?.accountDeleted && <p className="notice" role="status">
+          {location.state.graphPending ? "Account deleted. Graph update pending." : "Account deleted."}
+        </p>}
         <Outlet />
       </main>
       <footer>CineGraph · MovieLens + IMDb · University of Pisa</footer>

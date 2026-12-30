@@ -6,6 +6,8 @@ import Guard from './components/Guard'
 import PendingPage from './components/PendingPage'
 import CataloguePage from './pages/CataloguePage'
 import PeoplePage from './pages/PeoplePage'
+import AuthPage from './pages/AuthPage'
+import AccountPage from './pages/AccountPage'
 import { ADMIN_ROLES, ANALYST_ROLES } from './constants'
 
 // Lazy-load analyst pages so Recharts and analytics panels stay out of the main bundle.
@@ -25,10 +27,10 @@ export default function App() {
             <Route path="/movies/:id" element={<PendingPage title="Movie details" />} />
             <Route path="/people" element={<PeoplePage />} />
             <Route path="/people/:id" element={<PeoplePage />} />
-            <Route path="/login" element={<PendingPage title="Log in" />} />
-            <Route path="/register" element={<PendingPage title="Create account" />} />
+            <Route path="/login" element={<AuthPage key="login" />} />
+            <Route path="/register" element={<AuthPage key="register" register />} />
             <Route path="/for-you" element={<Guard><PendingPage title="For you" /></Guard>} />
-            <Route path="/account" element={<Guard><PendingPage title="My account" /></Guard>} />
+            <Route path="/account" element={<Guard><AccountPage /></Guard>} />
             <Route path="/insights" element={(
               <Guard roles={ANALYST_ROLES}>
                 <Suspense fallback={ROUTE_FALLBACK}><InsightsPage /></Suspense>

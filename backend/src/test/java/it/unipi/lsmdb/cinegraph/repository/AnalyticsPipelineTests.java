@@ -47,6 +47,8 @@ class AnalyticsPipelineTests {
 
         when(template.getCollection("ratings")).thenReturn(ratings);
         when(template.getCollection("movies")).thenReturn(movies);
+        when(ratings.withReadPreference(com.mongodb.ReadPreference.nearest())).thenReturn(ratings);
+        when(movies.withReadPreference(com.mongodb.ReadPreference.nearest())).thenReturn(movies);
         when(ratings.aggregate(anyList())).thenAnswer(inv -> {
             pipelines.add(inv.getArgument(0));
             return iterable;

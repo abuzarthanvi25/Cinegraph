@@ -21,6 +21,8 @@ def mongo(root,report,db_name,digest):
     if not db_name.startswith('cinegraph_stage_'):raise ValueError('Mongo DB must start with cinegraph_stage_')
     with MongoClient(uri,serverSelectionTimeoutMS=10000) as client:
         db=client[db_name];existing=db.list_collection_names()
+        if 'pending_sync' in existing and db.pending_sync.count_documents({'$nor':[{'_id':'sequence','value':0}]}):
+            raise ValueError('Runtime mutation state exists; refuse offline reload')
         marker=db.import_runs.find_one({'_id':'snapshot'}) if 'import_runs' in existing else None
         if existing and (not marker or marker.get('digest')!=digest):raise ValueError('Staging DB contains different/untracked data')
         db.import_runs.update_one({'_id':'snapshot'},{'$set':{'digest':digest,'state':'LOADING'}},upsert=True)
@@ -38,6 +40,8 @@ def mongo(root,report,db_name,digest):
         db.movies.create_index([('title','text')])
         db.people.create_index([('name','text')])
         db.users.create_index('username',unique=True)
+        db.pending_sync.create_index('sequence',unique=True,partialFilterExpression={'sequence':{'$type':'number'}})
+        db.pending_sync.update_one({'_id':'sequence'},{'$setOnInsert':{'value':0}},upsert=True)
         stats=list(db.movies.aggregate([{'$group':{'_id':None,'n':{'$sum':'$ratingStats.count'},'total':{'$sum':'$ratingStats.sum'}}}]))
         ratings=list(db.ratings.aggregate([{'$group':{'_id':None,'n':{'$sum':1},'total':{'$sum':'$rating'}}}]))
         if stats[0]['n']!=ratings[0]['n'] or stats[0]['total']!=ratings[0]['total']:raise ValueError('Mongo ratingStats mismatch')
@@ -52,10 +56,12 @@ def neo4j(root,report,db_name,digest):
         driver.verify_connectivity()
         with driver.session(database=db_name) as s:
             n=s.run('MATCH (n) RETURN count(n) AS n').single()['n']
+            if s.run('MATCH (c:SyncCursor) RETURN count(c) AS n').single()['n'] or s.run('MATCH ()-[r:WATCHLISTED]->() RETURN count(r) AS n').single()['n']:
+                raise ValueError('Runtime graph state exists; refuse offline reload')
             marker=s.run('MATCH (r:IngestionRun {id:$id}) RETURN r.digest AS digest',id='snapshot').single()
             if n and (not marker or marker['digest']!=digest):raise ValueError('Neo4j contains different/untracked data; use a fresh staging instance')
             s.run('MERGE (r:IngestionRun {id:$id}) SET r.digest=$digest,r.state="LOADING"',id='snapshot',digest=digest).consume()
-            for label in ('User','Movie','Person'):
+            for label in ('User','Movie','Person','SyncCursor'):
                 s.run(f'CREATE CONSTRAINT {label.lower()}_id IF NOT EXISTS FOR (n:{label}) REQUIRE n.id IS UNIQUE').consume()
             for filename,label in [('users','User'),('movies','Movie'),('people','Person')]:
                 query=f'UNWIND $rows AS row MERGE (n:{label} {{id:row.id}}) SET n += row RETURN count(n) AS n'
