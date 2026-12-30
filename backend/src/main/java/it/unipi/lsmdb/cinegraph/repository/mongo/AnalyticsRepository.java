@@ -259,6 +259,7 @@ public class AnalyticsRepository {
     // Executes an aggregation pipeline with allowDiskUse enabled and a 60-second safety cap.
     private List<Document> aggregate(String collection, List<Document> pipeline) {
         return mongo.getCollection(collection)
+                .withReadPreference(com.mongodb.ReadPreference.nearest())
                 .aggregate(pipeline)
                 .allowDiskUse(true)
                 .maxTime(AGGREGATION_TIMEOUT_SECONDS, TimeUnit.SECONDS)

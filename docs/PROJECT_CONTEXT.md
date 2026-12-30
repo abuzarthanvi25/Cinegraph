@@ -98,7 +98,7 @@ Real data from two providers (variety: CSV + gzipped TSV, different grains). Abo
 4. Load movie roles (one entry per person, movie and role type) and people, with `knownFor` = 5 most-voted credited movies.
 5. Load the graph: **all** users, movies, people and relationships.
 
-**Imported accounts:** MovieLens raters are anonymous, so usernames are generated (`viewer_00001`). Imported users get an unusable `passwordHash` (`"!"`) and can't log in, as in a real migration before account activation. Only 3-5 demo accounts have a real password. Account activation is out of scope.
+**Imported accounts:** MovieLens raters are anonymous, so usernames are generated (`viewer_<uuid>`). Imported users get an unusable `passwordHash` (`"!"`) and can't log in, as in a real migration before account activation. Only 3-5 demo accounts have a real password. Account activation is out of scope.
 
 Batches: `insertMany`/`bulkWrite` and Cypher `UNWIND` + `MERGE`. Parse IMDb TSV by splitting on tabs (no CSV quoting).
 
@@ -384,7 +384,7 @@ sequenceDiagram
   - Account delete → its ratings (adjust `ratingStats`) + `DETACH DELETE` node.
   - Person edit → the `people` document + `updateMany` on `movies.movieRoles` names + node name/deathYear.
   - Movie edit → `updateMany` on `ratings` copies and `people.knownFor` titles + node title/year + `ACTED_IN`/`DIRECTED` edges if the cast changed.
-- **Reads:** `readPreference: nearest`, `readConcern: local`. Writes behave CP, reads lean AP. If Neo4j is down, graph endpoints fail but Mongo insights keep working.
+- **Reads:** catalogue and analytics use `nearest`; authentication, account data, rating mutations and sync replay use `primary`. Public/analytic reads may lag. Writes behave CP, reads lean AP. If Neo4j is down, graph endpoints fail but Mongo insights keep working.
 - **Deployment:** Docker locally (`deploy/local/`); 3 Virtual Lab VMs, one `mongod` each in replica set `rs0`, Neo4j single instance, API on one VM.
 - **Sharding (argued only):** the planned volume fits one node. With more nodes: shard ratings on hashed `movieId`, movies on hashed `_id`.
 
@@ -435,7 +435,7 @@ Not drawn: person edit form (27), which reuses the movie form layout. Role chang
 | Data volume | Re-estimate after the changes: no tags, no role cap, all 15,000 users and their ratings in Neo4j |
 | G1-G3 performance | Measure again with the larger graph |
 | Own rating on the movie page | No endpoint returns the user's rating of one movie, so screen 04 can't show it directly |
-| Reading your own writes | With `nearest`, a user may not see a rating they just saved. Proposal: read from the primary for login and `/api/users/me/*` |
+| Reading your own writes | With `nearest`, a user may not see a rating they just saved. Decision D-1: use the primary for login and `/api/users/me/*` |
 | Movie search by actor | The deck promises it, endpoint 1 doesn't support it. Proposal: add a `personId` filter (index 5 covers it) |
 
 ### Closed

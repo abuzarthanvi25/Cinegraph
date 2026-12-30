@@ -1,0 +1,62 @@
+# Optional isolated Step 4c demo; separate ports and project volumes.
+# Requires the host aliases in README.md; never use for production.
+name: cinegraph-step4c-demo
+
+services:
+  mongo1:
+    image: mongo:8.0
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--port", "28017", "--wiredTigerCacheSizeGB", "1"]
+    ports: ["127.0.0.1:28017:28017"]
+    volumes: ["mongo1-data:/data/db"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--port", "28017", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      retries: 20
+
+  mongo2:
+    image: mongo:8.0
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--port", "28018", "--wiredTigerCacheSizeGB", "1"]
+    ports: ["127.0.0.1:28018:28018"]
+    volumes: ["mongo2-data:/data/db"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--port", "28018", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      retries: 20
+
+  mongo3:
+    image: mongo:8.0
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--port", "28019", "--wiredTigerCacheSizeGB", "1"]
+    ports: ["127.0.0.1:28019:28019"]
+    volumes: ["mongo3-data:/data/db"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--port", "28019", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      retries: 20
+
+  # One-shot container: waits for the three mongods, initiates replica set rs0, then exits.
+  # Safe to run again: the script does nothing if rs0 already exists.
+  mongo-init:
+    image: mongo:8.0
+    depends_on:
+      mongo1: { condition: service_healthy }
+      mongo2: { condition: service_healthy }
+      mongo3: { condition: service_healthy }
+    volumes: ["./step4c-demo-init.js:/scripts/init-replica.js:ro"]
+    entrypoint: ["mongosh", "--host", "mongo1:28017", "--quiet", "/scripts/init-replica.js"]
+    restart: "no"
+
+  neo4j:
+    image: neo4j:5
+    ports:
+      - "127.0.0.1:17474:7474"   # browser UI: http://localhost:7474
+      - "127.0.0.1:17687:7687"   # bolt (used by Spring Boot)
+    environment:
+      # Local demo only. Set NEO4J_PASSWORD=step4cdemo in the backend shell.
+      NEO4J_AUTH: neo4j/step4cdemo
+    volumes: ["neo4j-data:/data"]
+
+volumes:
+  mongo1-data:
+  mongo2-data:
+  mongo3-data:
+  neo4j-data:

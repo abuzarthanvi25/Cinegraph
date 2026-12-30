@@ -103,10 +103,10 @@ public class CatalogueRepository {
     }
 
     private MongoCollection<Document> movies() {
-        return mongo.getCollection("movies");
+        return mongo.getCollection("movies").withReadPreference(com.mongodb.ReadPreference.nearest());
     }
 
     private MongoCollection<Document> people() {
-        return mongo.getCollection("people");
+        return mongo.getCollection("people").withReadPreference(com.mongodb.ReadPreference.nearest());
     }
 }
