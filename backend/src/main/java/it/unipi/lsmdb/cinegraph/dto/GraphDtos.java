@@ -12,4 +12,7 @@ public final class GraphDtos {
     // A casting suggestion: an actor linked to the director's regular cast.
     public record Casting(String id, String name, long sharedCollaborators) {
     }
+
+    public record WatchStatus(boolean watchlisted) {
+    }
 }

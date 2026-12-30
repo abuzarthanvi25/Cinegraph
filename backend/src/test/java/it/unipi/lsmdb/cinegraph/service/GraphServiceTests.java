@@ -13,6 +13,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -68,6 +69,13 @@ class GraphServiceTests {
         service.watchlist("u1", 2, 10);
 
         verify(repository).watchlist("u1", 20, 10);
+    }
+
+    @Test
+    void watchStatusComesFromTheGraph() {
+        when(repository.isWatchlisted("u1", 318)).thenReturn(true);
+
+        assertTrue(service.watchStatus("u1", 318).watchlisted());
     }
 
     @Test

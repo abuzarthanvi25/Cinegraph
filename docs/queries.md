@@ -211,7 +211,7 @@ Step 5a: `GraphRepository.java`, `GraphService.java`, `GraphController.java`, `G
 | **Graph query 2 — Recommendations** | `GET /api/users/me/recommendations?limit=20` | signed-in user | "For you" page |
 | **Graph query 3 — Casting suggestions** | `GET /api/insights/casting/{directorId}?minShared=2&limit=20` | `ANALYST`, `ADMIN` | Which actors a director could cast next |
 
-The watchlist (`GET/POST/DELETE /api/users/me/watchlist[/{movieId}]`) is a `WATCHLISTED` edge owned by Neo4j. It is not queued in the outbox: if Neo4j is down the write fails. A newly registered user gets a `User` node through the outbox; until then a watchlist write returns 404.
+The watchlist (`GET /api/users/me/watchlist`, and `GET/POST/DELETE /api/users/me/watchlist/{movieId}` to check, add or remove one movie) is a `WATCHLISTED` edge owned by Neo4j. It is not queued in the outbox: if Neo4j is down the write fails. A newly registered user gets a `User` node through the outbox; until then a watchlist write returns 404.
 
 ## Graph query 1 — Also Liked
 

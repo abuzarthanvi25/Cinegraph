@@ -2,6 +2,7 @@ package it.unipi.lsmdb.cinegraph.service;
 
 import it.unipi.lsmdb.cinegraph.dto.GraphDtos.Casting;
 import it.unipi.lsmdb.cinegraph.dto.GraphDtos.RelatedMovie;
+import it.unipi.lsmdb.cinegraph.dto.GraphDtos.WatchStatus;
 import it.unipi.lsmdb.cinegraph.exception.NotFoundException;
 import it.unipi.lsmdb.cinegraph.repository.neo4j.GraphRepository;
 import java.util.List;
@@ -40,6 +41,10 @@ public class GraphService {
 
     public List<RelatedMovie> watchlist(String userId, int page, int size) {
         return toMovies(repository.watchlist(userId, Inputs.skip(page, size), size));
+    }
+
+    public WatchStatus watchStatus(String userId, int movieId) {
+        return new WatchStatus(repository.isWatchlisted(userId, movieId));
     }
 
     // Watchlists live only in Neo4j, so there is no outbox: if Neo4j is down the request fails.

@@ -9,3 +9,6 @@ export const rate = (id, rating) => request(base + '/ratings/' + encodeURICompon
   method: 'PUT', body: { rating },
 })
 export const removeRating = id => request(base + '/ratings/' + encodeURIComponent(id), { method: 'DELETE' })
+export const watchStatus = id => request(base + '/watchlist/' + encodeURIComponent(id))
+export const watch = id => request(base + '/watchlist/' + encodeURIComponent(id), { method: 'POST' })
+export const unwatch = id => request(base + '/watchlist/' + encodeURIComponent(id), { method: 'DELETE' })

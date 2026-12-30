@@ -5,6 +5,7 @@ import Layout from './components/Layout'
 import Guard from './components/Guard'
 import PendingPage from './components/PendingPage'
 import CataloguePage from './pages/CataloguePage'
+import MoviePage from './pages/MoviePage'
 import PeoplePage from './pages/PeoplePage'
 import AuthPage from './pages/AuthPage'
 import AccountPage from './pages/AccountPage'
@@ -24,7 +25,7 @@ export default function App() {
         <Routes>
           <Route element={<Layout />}>
             <Route path="/" element={<CataloguePage />} />
-            <Route path="/movies/:id" element={<PendingPage title="Movie details" />} />
+            <Route path="/movies/:id" element={<MoviePage />} />
             <Route path="/people" element={<PeoplePage />} />
             <Route path="/people/:id" element={<PeoplePage />} />
             <Route path="/login" element={<AuthPage key="login" />} />

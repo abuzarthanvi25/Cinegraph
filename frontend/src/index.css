@@ -866,3 +866,64 @@ legend { font-size: 13px; font-weight: 600; color: #565c6a; margin-bottom: 10px;
 .account-rating { display: grid; gap: .75rem; border-bottom: 1px solid var(--border, #444); padding: 1rem 0; }
 .account-rating p { margin: .25rem 0; }
 @media (max-width: 760px) { .account-grid { grid-template-columns: 1fr; } }
+
+/* Movie page (mock-up 04) */
+.movie-hero { display: grid; grid-template-columns: 220px 1fr minmax(280px, 340px); gap: 32px; align-items: start;
+  background: var(--navy); color: white; border-radius: 12px; padding: 28px; margin-bottom: 24px; }
+.movie-hero .poster { border-radius: 8px; }
+.movie-hero h1 { font-size: clamp(28px, 3.4vw, 42px); margin: 8px 0 12px; }
+.title-year { color: #8c90a6; font-weight: 600; }
+.breadcrumb { color: #c9cbd6; font-size: 15px; }
+.breadcrumb a { color: #c9cbd6; }
+.movie-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: #e3e4ea; }
+.genre-tag { background: #2d3158; border-radius: 6px; padding: 3px 9px; font-size: 13px; font-weight: 600; }
+.movie-scores { display: flex; flex-wrap: wrap; gap: 32px; margin-top: 28px; }
+.movie-scores > div + div { border-left: 1px solid #343860; padding-left: 32px; }
+.movie-scores .eyebrow { color: #9a9eb4; font-size: 12px; }
+.movie-scores p { margin: 6px 0 2px; color: #9a9eb4; display: flex; align-items: center; gap: 8px; }
+.movie-scores strong { font-size: 36px; color: white; }
+.movie-scores span { color: #c9cbd6; font-size: 14px; }
+.stars-display span { font-size: 20px; background: linear-gradient(90deg, var(--gold) var(--fill), #5b5f7c var(--fill));
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+.rating-card { background: #1f2347; border: 1px solid #343860; border-radius: 10px; padding: 22px;
+  display: flex; flex-direction: column; gap: 12px; }
+.rating-card .eyebrow { color: #9a9eb4; font-size: 12px; }
+.rating-card .star-rating legend { text-transform: uppercase; letter-spacing: .08em; color: #9a9eb4; font-size: 12px; }
+.rating-card .stars output { color: white; font-weight: 700; }
+.rated-on { margin: 0; color: #c9cbd6; font-size: 14px; }
+.link-button { background: none; border: 0; padding: 0; color: #c9cbd6; text-decoration: underline; font-weight: 400; }
+.watch-button { justify-content: center; gap: 8px; background: transparent; color: var(--gold); border: 1px solid var(--gold); }
+.watch-button.active { background: #2a2a3f; }
+.watch-hint { margin: 0; text-align: center; color: #9a9eb4; font-size: 13px; }
+.rating-card .notice { margin: 0; }
+.rating-card .button { justify-content: center; background: var(--gold); border-color: var(--gold); color: var(--navy); }
+.movie-columns { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.panel-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 14px; }
+.panel-heading h2 { margin: 0; }
+.panel-heading button { margin-left: auto; }
+.cast-directors { border-bottom: 1px solid var(--line); padding-bottom: 14px; margin-bottom: 14px; }
+.cast-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; }
+.cast-row { display: flex; align-items: center; gap: 14px; padding: 8px 0; color: inherit; }
+.cast-row strong, .cast-row small { display: block; }
+.cast-row small { color: var(--muted); }
+.also-liked ol { list-style: none; padding: 0; margin: 0; }
+.also-liked li + li { border-top: 1px solid var(--line); }
+.also-liked a { display: flex; align-items: center; gap: 14px; padding: 12px 0; color: inherit; }
+.also-liked .poster { width: 52px; flex: none; aspect-ratio: 3 / 3.6; border-radius: 6px; }
+.also-liked .poster span { font-size: 18px; letter-spacing: 0; border: 0; }
+.also-liked .poster small { display: none; }
+.share { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+.share-bar { flex: none; width: 140px; height: 6px; background: #eeece6; border-radius: 3px; overflow: hidden; }
+.share-bar span { display: block; height: 100%; background: var(--gold); }
+.share small { color: var(--muted); white-space: nowrap; }
+@media (max-width: 1080px) {
+  .movie-hero { grid-template-columns: 160px 1fr; }
+  .rating-card { grid-column: 1 / -1; }
+  .movie-columns { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .movie-hero { grid-template-columns: 1fr; padding: 20px; }
+  .movie-hero .poster { width: 120px; }
+  .movie-scores > div + div { border-left: 0; padding-left: 0; }
+  .cast-grid { grid-template-columns: 1fr; }
+}

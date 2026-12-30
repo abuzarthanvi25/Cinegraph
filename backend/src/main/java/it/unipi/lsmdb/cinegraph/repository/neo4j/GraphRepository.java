@@ -95,6 +95,13 @@ public class GraphRepository {
                 """, Map.of("userId", userId, "skip", skip, "size", size));
     }
 
+    public boolean isWatchlisted(String userId, int movieId) {
+        List<Map<String, Object>> rows = read("""
+                RETURN EXISTS { MATCH (:User {id: $userId})-[:WATCHLISTED]->(:Movie {id: $movieId}) } AS watchlisted
+                """, Map.of("userId", userId, "movieId", movieId));
+        return Boolean.TRUE.equals(rows.get(0).get("watchlisted"));
+    }
+
     // Adds or removes a WATCHLISTED edge. Returns false if the user or movie node does not exist.
     public boolean watch(String userId, int movieId, boolean add) {
         String query = add

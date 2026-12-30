@@ -27,3 +27,17 @@ export function toPage(value) {
   const page = Number.parseInt(value, 10)
   return Number.isInteger(page) && page > 0 ? page : 0
 }
+
+// "Night Train (1994)" -> { name: "Night Train", year: 1994 }. Titles without a year keep year null.
+export function splitTitle(title = '') {
+  const match = title.match(/^(.*?)\s*\((\d{4})\)\s*$/)
+  return match ? { name: match[1], year: Number(match[2]) } : { name: title, year: null }
+}
+
+// Directors are listed above the cast on the movie page.
+export function splitRoles(roles = []) {
+  return {
+    directors: roles.filter(role => role.roleType === 'DIRECTOR'),
+    actors: roles.filter(role => role.roleType !== 'DIRECTOR'),
+  }
+}
