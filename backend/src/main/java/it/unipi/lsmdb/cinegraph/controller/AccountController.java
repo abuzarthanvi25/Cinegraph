@@ -8,7 +8,9 @@ import it.unipi.lsmdb.cinegraph.dto.AccountDtos.Mutation;
 import it.unipi.lsmdb.cinegraph.dto.AccountDtos.Rating;
 import it.unipi.lsmdb.cinegraph.dto.AccountDtos.RatingInput;
 import it.unipi.lsmdb.cinegraph.dto.AccountDtos.RatingResult;
+import it.unipi.lsmdb.cinegraph.dto.GraphDtos.RelatedMovie;
 import it.unipi.lsmdb.cinegraph.service.AccountService;
+import it.unipi.lsmdb.cinegraph.service.GraphService;
 import it.unipi.lsmdb.cinegraph.service.RatingService;
 import java.security.Principal;
 import java.util.List;
@@ -20,10 +22,12 @@ import org.springframework.web.bind.annotation.*;
 public class AccountController {
   private final AccountService accounts;
   private final RatingService ratings;
+  private final GraphService graph;
 
-  public AccountController(AccountService accounts, RatingService ratings) {
+  public AccountController(AccountService accounts, RatingService ratings, GraphService graph) {
     this.accounts = accounts;
     this.ratings = ratings;
+    this.graph = graph;
   }
 
   @PostMapping("/auth/register")
@@ -73,5 +77,30 @@ public class AccountController {
   @DeleteMapping("/users/me/ratings/{movieId}")
   public Mutation removeRating(Principal user, @PathVariable int movieId) {
     return ratings.remove(user.getName(), movieId);
+  }
+
+  @GetMapping("/users/me/watchlist")
+  public List<RelatedMovie> watchlist(
+      Principal user,
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(defaultValue = "20") int size) {
+    return graph.watchlist(user.getName(), page, size);
+  }
+
+  @PostMapping("/users/me/watchlist/{movieId}")
+  public void watch(Principal user, @PathVariable int movieId) {
+    graph.watch(user.getName(), movieId, true);
+  }
+
+  @DeleteMapping("/users/me/watchlist/{movieId}")
+  public void unwatch(Principal user, @PathVariable int movieId) {
+    graph.watch(user.getName(), movieId, false);
+  }
+
+  // Graph query 2
+  @GetMapping("/users/me/recommendations")
+  public List<RelatedMovie> recommendations(
+      Principal user, @RequestParam(defaultValue = "20") int limit) {
+    return graph.recommendations(user.getName(), limit);
   }
 }
