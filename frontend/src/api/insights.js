@@ -24,3 +24,8 @@ export function getUnderDiscovered({ genre, minRatings, maxVotes, limit } = {}, 
 export function getTalent({ role, genre, yearFrom, minFilms, limit } = {}, options) {
   return request(buildUrl('/insights/talent', { role, genre, yearFrom, minFilms, limit }), options)
 }
+
+// Graph query 3: casting suggestions for a director (defaults: minShared=2, limit=20).
+export function getCasting(directorId, { minShared, limit } = {}, options) {
+  return request(buildUrl(`/insights/casting/${encodeURIComponent(directorId)}`, { minShared, limit }), options)
+}
