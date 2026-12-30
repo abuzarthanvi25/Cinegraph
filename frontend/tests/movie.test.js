@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { getAlsoLiked } from '../src/api/catalogue.js'
-import { unwatch, watch, watchStatus } from '../src/api/accounts.js'
+import { recommendations, unwatch, watch, watchlist, watchStatus } from '../src/api/accounts.js'
 import { splitRoles, splitTitle } from '../src/components/format.js'
 
 const original = globalThis.fetch
@@ -52,4 +52,13 @@ test('splitRoles puts directors apart from actors and keeps their order', () => 
   assert.deepEqual(directors.map(r => r.personId), ['d1'])
   assert.deepEqual(actors.map(r => r.personId), ['a1', 'a2'])
   assert.deepEqual(splitRoles(), { directors: [], actors: [] })
+})
+
+test('watchlist pages and recommendations ask for eight movies by default', async () => {
+  await watchlist({ page: 1, size: 5 })
+  await recommendations()
+  assert.deepEqual(calls, [
+    ['GET', '/api/users/me/watchlist?page=1&size=5'],
+    ['GET', '/api/users/me/recommendations?limit=8'],
+  ])
 })

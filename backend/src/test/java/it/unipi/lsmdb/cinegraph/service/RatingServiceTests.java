@@ -42,6 +42,7 @@ class RatingServiceTests {
     when(sync.pendingAfter(1L)).thenReturn(true);
     var result = service.rate("user1", 7, 5.0);
     assertEquals("user1:7", result.rating().id());
+    assertEquals(java.util.List.of("Drama"), result.rating().genres());
     assertTrue(result.graphPending());
     assertEquals(2L, movie.get("ratingStats", Document.class).getLong("count"));
     assertEquals(9.0, movie.get("ratingStats", Document.class).getDouble("sum"));
@@ -58,5 +59,16 @@ class RatingServiceTests {
     verify(tx, never()).replace(any(), any());
     verify(tx, never()).enqueue(any(), any());
     verifyNoInteractions(sync);
+  }
+
+  @Test
+  void oldRatingWithoutGenresMapsToEmptyList() {
+    var rating =
+        new Document("_id", "user1:7")
+            .append("movieId", 7)
+            .append("title", "Test film")
+            .append("rating", 4.0)
+            .append("ratedAt", new java.util.Date());
+    assertEquals(java.util.List.of(), RatingService.dto(rating).genres());
   }
 }

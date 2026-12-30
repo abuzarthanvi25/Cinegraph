@@ -266,24 +266,35 @@ Optional: people `{knownFor.movieId}`, only if the sync in 24/25 is too slow.
 
 | Query | Endpoint | Path | Result |
 |---|---|---|---|
-| G1 Viewers also liked | `GET /api/movies/{id}/also-liked` | Movie ← RATED(4+) – User – RATED(4+) → Movie | Movies the same users rated 4+, ranked by shared users |
-| G2 Recommendations | `GET /api/users/me/recommendations` | User – WATCHLISTED or RATED(4+) → Movie ← RATED(4+) – other User – RATED(4+) → Movie | Unseen movies, ranked by user count; excludes already rated/saved |
+| G1 Viewers also liked | `GET /api/movies/{id}/also-liked` | Movie ← RATED(4+) – User – RATED(4+) → Movie | Movies the same users rated 4+, ranked by shared users (sample of 500 raters) |
+| G2 Recommendations | `GET /api/users/me/recommendations` | User – WATCHLISTED or RATED(4+) → Movie ← RATED(4+) – other User – RATED(4+) → Movie | Unseen movies liked by the 50 most similar users (from 20 seed movies), ranked by user count; excludes already rated/saved |
 | G3 Casting suggestions | `GET /api/insights/casting/{directorId}` | Person – DIRECTED → Movie ← ACTED_IN – Person – ACTED_IN → Movie ← ACTED_IN – Person | Living actors who worked with the director's regular cast but never with the director, ranked by shared co-stars |
 
 ```cypher
-// G1
-MATCH (m:Movie {id:$id})<-[r1:RATED]-(v:User)-[r2:RATED]->(o:Movie)
-WHERE r1.rating >= 4 AND r2.rating >= 4 AND o <> m
-RETURN o.id AS id, o.title AS title, count(DISTINCT v) AS sharedViewers
-ORDER BY sharedViewers DESC LIMIT $limit
+// G1: follow at most 500 of the movie's 4+ raters
+MATCH (m:Movie {id:$id})<-[r1:RATED]-(v:User)
+WHERE r1.rating >= 4
+WITH m, v ORDER BY r1.rating DESC, v.id LIMIT 500
+MATCH (v)-[r2:RATED]->(o:Movie)
+WHERE r2.rating >= 4 AND o <> m
+RETURN o.id AS id, o.title AS title, o.year AS year, count(v) AS score
+ORDER BY score DESC, id LIMIT $limit
 
-// G2
-MATCH (u:User {id:$userId})-[s:WATCHLISTED|RATED]->(seed:Movie)
+// G2: 20 seed movies -> 50 most similar users -> their unseen 4+ movies
+MATCH (u:User {id:$userId})-[s:RATED|WATCHLISTED]->(seed:Movie)
 WHERE type(s) = "WATCHLISTED" OR s.rating >= 4
-MATCH (seed)<-[r1:RATED]-(v:User)-[r2:RATED]->(c:Movie)
-WHERE v <> u AND r1.rating >= 4 AND r2.rating >= 4 AND NOT (u)-[:WATCHLISTED|RATED]->(c)
-RETURN c.id AS id, c.title AS title, count(DISTINCT v) AS score
-ORDER BY score DESC LIMIT $limit
+WITH u, seed, max(coalesce(s.rating, 5.0)) AS weight
+ORDER BY weight DESC, seed.id LIMIT 20
+MATCH (seed)<-[r1:RATED]-(v:User)
+WHERE v <> u AND r1.rating >= 4
+WITH u, v, count(*) AS overlap
+ORDER BY overlap DESC, v.id LIMIT 50
+MATCH (v)-[r2:RATED]->(c:Movie)
+WHERE r2.rating >= 4
+WITH u, c, count(v) AS score
+WHERE NOT EXISTS { MATCH (u)-[:RATED|WATCHLISTED]->(c) }
+RETURN c.id AS id, c.title AS title, c.year AS year, score
+ORDER BY score DESC, id LIMIT $limit
 
 // G3: "regular" = acted in at least 2 of the director's films
 MATCH (d:Person {id:$directorId})-[:DIRECTED]->(m:Movie)<-[:ACTED_IN]-(a:Person)
@@ -298,7 +309,7 @@ RETURN cand.id AS id, cand.name AS name, sharedCollaborators
 ORDER BY sharedCollaborators DESC LIMIT $limit
 ```
 
-G2 cold start (no ratings of 4+, empty watchlist): the client falls back to the catalogue sorted by most rated (endpoint 1). G3 fans out widely, and more so without the role cap, so always apply `minShared` and `limit`. Use `Neo4jClient` for these queries; they return small DTOs.
+Without the bounds, G1 took 1.3 s and G2 up to 110 s on the full graph; with them both run in about 0.1 s (measurements in `docs/queries.md`). G2 cold start (no ratings of 4+, empty watchlist): the client falls back to the catalogue sorted by most rated (endpoint 1). G3 fans out widely, and more so without the role cap, so always apply `minShared` and `limit`. Use `Neo4jClient` for these queries; they return small DTOs.
 
 **Known limitation of G3:** IMDb's file lists only the principal cast and crew, so "never worked with the director" means "not according to the principal credits".
 
