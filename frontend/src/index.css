@@ -883,7 +883,8 @@ legend { font-size: 13px; font-weight: 600; color: #565c6a; margin-bottom: 10px;
 .movie-scores p { margin: 6px 0 2px; color: #9a9eb4; display: flex; align-items: center; gap: 8px; }
 .movie-scores strong { font-size: 36px; color: white; }
 .movie-scores span { color: #c9cbd6; font-size: 14px; }
-.stars-display span { font-size: 20px; background: linear-gradient(90deg, var(--gold) var(--fill), #5b5f7c var(--fill));
+.stars-display span { font-size: 20px;
+  background: linear-gradient(90deg, var(--gold) var(--fill), var(--star-empty, #5b5f7c) var(--fill));
   -webkit-background-clip: text; background-clip: text; color: transparent; }
 .rating-card { background: #1f2347; border: 1px solid #343860; border-radius: 10px; padding: 22px;
   display: flex; flex-direction: column; gap: 12px; }
@@ -926,4 +927,30 @@ legend { font-size: 13px; font-weight: 600; color: #565c6a; margin-bottom: 10px;
   .movie-hero .poster { width: 120px; }
   .movie-scores > div + div { border-left: 0; padding-left: 0; }
   .cast-grid { grid-template-columns: 1fr; }
+}
+
+/* For you (mock-up NO. 06) */
+.rec-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 16px; }
+.rec-card .card-title { display: block; margin-top: 10px; color: inherit; }
+.rec-poster { position: relative; }
+.rec-poster .poster { border-radius: 8px; }
+.rec-save { position: absolute; top: 8px; left: 8px; padding: 6px; background: rgba(20, 23, 51, .55); border-color: transparent; }
+.home-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 24px; align-items: start; }
+.home-list ul { list-style: none; padding: 0; margin: 0; }
+.home-list li { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+.home-list li + li { border-top: 1px solid var(--line); }
+.home-movie { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; color: inherit; }
+.home-movie .poster { width: 44px; flex: none; aspect-ratio: 1; border-radius: 6px; }
+.home-movie .poster span { font-size: 15px; letter-spacing: 0; border: 0; }
+.home-movie .poster small { display: none; }
+.icon-button { padding: 8px 11px; }
+.panel-heading a { margin-left: auto; font-weight: 600; }
+.recent-title { flex: 1; min-width: 0; color: inherit; }
+.recent-title strong, .recent-title small { display: block; }
+.recent-title small { color: var(--muted); }
+.home-list .stars-display span { font-size: 16px; --star-empty: #d9d6ce; }
+.recent-score { width: 32px; text-align: right; }
+.home-list li > .muted { width: 100px; text-align: right; font-size: 14px; }
+@media (max-width: 900px) {
+  .home-columns { grid-template-columns: 1fr; }
 }

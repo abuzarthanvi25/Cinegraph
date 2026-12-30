@@ -12,3 +12,5 @@ export const removeRating = id => request(base + '/ratings/' + encodeURIComponen
 export const watchStatus = id => request(base + '/watchlist/' + encodeURIComponent(id))
 export const watch = id => request(base + '/watchlist/' + encodeURIComponent(id), { method: 'POST' })
 export const unwatch = id => request(base + '/watchlist/' + encodeURIComponent(id), { method: 'DELETE' })
+export const watchlist = filters => request(base + '/watchlist?' + query(filters))
+export const recommendations = (limit = 8) => request(base + '/recommendations?' + query({ limit }))

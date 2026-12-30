@@ -1,6 +1,7 @@
 package it.unipi.lsmdb.cinegraph.dto;
 
 import java.time.Instant;
+import java.util.List;
 
 public final class AccountDtos {
   private AccountDtos() {}
@@ -15,7 +16,8 @@ public final class AccountDtos {
 
   public record RatingInput(Double rating) {}
 
-  public record Rating(String id, int movieId, String title, double rating, Instant ratedAt) {}
+  public record Rating(
+      String id, int movieId, String title, List<String> genres, double rating, Instant ratedAt) {}
 
   public record Mutation(boolean graphPending) {}
 

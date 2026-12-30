@@ -5,6 +5,7 @@ import Layout from './components/Layout'
 import Guard from './components/Guard'
 import PendingPage from './components/PendingPage'
 import CataloguePage from './pages/CataloguePage'
+import ForYouPage from './pages/ForYouPage'
 import MoviePage from './pages/MoviePage'
 import PeoplePage from './pages/PeoplePage'
 import AuthPage from './pages/AuthPage'
@@ -30,7 +31,7 @@ export default function App() {
             <Route path="/people/:id" element={<PeoplePage />} />
             <Route path="/login" element={<AuthPage key="login" />} />
             <Route path="/register" element={<AuthPage key="register" register />} />
-            <Route path="/for-you" element={<Guard><PendingPage title="For you" /></Guard>} />
+            <Route path="/for-you" element={<Guard><ForYouPage /></Guard>} />
             <Route path="/account" element={<Guard><AccountPage /></Guard>} />
             <Route path="/insights" element={(
               <Guard roles={ANALYST_ROLES}>

@@ -38,6 +38,7 @@ public class RatingService {
         d.getString("_id"),
         d.getInteger("movieId"),
         d.getString("title"),
+        d.getList("genres", String.class, List.of()),
         ((Number) d.get("rating")).doubleValue(),
         d.getDate("ratedAt").toInstant());
   }
