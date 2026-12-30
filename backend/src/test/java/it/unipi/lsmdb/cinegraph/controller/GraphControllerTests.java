@@ -97,6 +97,16 @@ class GraphControllerTests {
     }
 
     @Test
+    void watchStatusForOneMovieNeedsNoMongoLookup() throws Exception {
+        when(graph.isWatchlisted("u1", 318)).thenReturn(true);
+
+        mvc.perform(get("/api/users/me/watchlist/318").header(HttpHeaders.AUTHORIZATION, bearer("u1", "USER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.watchlisted").value(true));
+        verifyNoInteractions(users);
+    }
+
+    @Test
     void watchlistWritesRecheckTheAccountAndReturn404WhenNotInGraph() throws Exception {
         when(users.findById("u1")).thenReturn(new Document("_id", "u1")
                 .append("passwordHash", "$2a$10$validbcrypthashplaceholder")

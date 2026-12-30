@@ -9,6 +9,7 @@ import it.unipi.lsmdb.cinegraph.dto.AccountDtos.Rating;
 import it.unipi.lsmdb.cinegraph.dto.AccountDtos.RatingInput;
 import it.unipi.lsmdb.cinegraph.dto.AccountDtos.RatingResult;
 import it.unipi.lsmdb.cinegraph.dto.GraphDtos.RelatedMovie;
+import it.unipi.lsmdb.cinegraph.dto.GraphDtos.WatchStatus;
 import it.unipi.lsmdb.cinegraph.service.AccountService;
 import it.unipi.lsmdb.cinegraph.service.GraphService;
 import it.unipi.lsmdb.cinegraph.service.RatingService;
@@ -85,6 +86,11 @@ public class AccountController {
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "20") int size) {
     return graph.watchlist(user.getName(), page, size);
+  }
+
+  @GetMapping("/users/me/watchlist/{movieId}")
+  public WatchStatus watchStatus(Principal user, @PathVariable int movieId) {
+    return graph.watchStatus(user.getName(), movieId);
   }
 
   @PostMapping("/users/me/watchlist/{movieId}")
