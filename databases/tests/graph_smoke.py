@@ -19,7 +19,7 @@ def ids(driver, query, **params):
 
 
 def main():
-    graph query 1, graph query 2, graph query 3 = [q for q in QUERIES.read_text().split(";") if q.strip()]
+    g1, g2, g3 = [q for q in QUERIES.read_text().split(";") if q.strip()]
     auth = (os.getenv("NEO4J_USER", "neo4j"), os.environ["NEO4J_PASSWORD"])
     with GraphDatabase.driver(os.environ["NEO4J_URI"], auth=auth) as driver:
         movies = driver.execute_query("MATCH (m:Movie) RETURN count(m) AS n").records[0]["n"]
@@ -33,15 +33,15 @@ def main():
             "MERGE (u:User {id: $id}) WITH u MATCH (m:Movie {id: 1}) MERGE (u)-[:WATCHLISTED]->(m)",
             id=TEST_USER)
         try:
-            assert ids(driver, graph query 2, userId=TEST_USER, limit=20) == [2, 3]
+            assert ids(driver, g2, userId=TEST_USER, limit=20) == [2, 3]
             driver.execute_query(
                 "MATCH (u:User {id: $id}), (m:Movie {id: 2}) MERGE (u)-[:WATCHLISTED]->(m)", id=TEST_USER)
-            assert 2 not in ids(driver, graph query 2, userId=TEST_USER, limit=20)
+            assert 2 not in ids(driver, g2, userId=TEST_USER, limit=20)
             print("PASS graph query 2 recommends unseen movies only")
         finally:
             driver.execute_query("MATCH (u:User {id: $id}) DETACH DELETE u", id=TEST_USER)
 
-        assert ids(driver, graph query 3, directorId="nm0000001", minShared=1, limit=20) == ["nm0000004"]
+        assert ids(driver, g3, directorId="nm0000001", minShared=1, limit=20) == ["nm0000004"]
         print("PASS graph query 3 regulars, previous cast and deceased actors excluded")
 
 
