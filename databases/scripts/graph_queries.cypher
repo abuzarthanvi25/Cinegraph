@@ -1,20 +1,33 @@
-// G1: all users who gave both movies at least four stars.
-MATCH (m:Movie {id:$id})<-[r1:RATED]-(v:User)-[r2:RATED]->(o:Movie)
-WHERE r1.rating >= 4 AND r2.rating >= 4 AND o <> m
-RETURN o.id AS id, o.title AS title, count(DISTINCT v) AS sharedViewers
-ORDER BY sharedViewers DESC, id LIMIT $limit;
+// Same queries as backend GraphRepository.java. Bounds are parameters:
+// raters = 500, G2 seeds = 20 and neighbours = 50 (see docs/queries.md, X-01/X-02).
 
-// G2: unseen movies liked by users with similar preferences.
-MATCH (u:User {id:$userId})-[s:WATCHLISTED|RATED]->(seed:Movie)
-WHERE type(s) = 'WATCHLISTED' OR s.rating >= 4
-MATCH (seed)<-[r1:RATED]-(v:User)-[r2:RATED]->(c:Movie)
-WHERE v <> u AND r1.rating >= 4 AND r2.rating >= 4
-  AND NOT EXISTS { MATCH (u)-[:WATCHLISTED|RATED]->(c) }
-RETURN c.id AS id, c.title AS title, count(DISTINCT v) AS score
+// Graph Query 1: movies also liked (4+) by a sample of the movie's 4+ raters.
+MATCH (m:Movie {id: $id})<-[r1:RATED]-(v:User)
+WHERE r1.rating >= 4
+WITH m, v ORDER BY r1.rating DESC, v.id LIMIT $raters
+MATCH (v)-[r2:RATED]->(o:Movie)
+WHERE r2.rating >= 4 AND o <> m
+RETURN o.id AS id, o.title AS title, o.year AS year, count(v) AS score
 ORDER BY score DESC, id LIMIT $limit;
 
-// G3: regular = at least two films with the director.
-MATCH (d:Person {id:$directorId})-[:DIRECTED]->(m:Movie)<-[:ACTED_IN]-(a:Person)
+// Graph Query 2: unseen movies liked by the viewers who share most of the user's liked or watchlisted movies.
+MATCH (u:User {id: $userId})-[s:RATED|WATCHLISTED]->(seed:Movie)
+WHERE type(s) = 'WATCHLISTED' OR s.rating >= 4
+WITH u, seed, max(coalesce(s.rating, 5.0)) AS weight
+ORDER BY weight DESC, seed.id LIMIT $seeds
+MATCH (seed)<-[r1:RATED]-(v:User)
+WHERE v <> u AND r1.rating >= 4
+WITH u, v, count(*) AS overlap
+ORDER BY overlap DESC, v.id LIMIT $neighbours
+MATCH (v)-[r2:RATED]->(c:Movie)
+WHERE r2.rating >= 4
+WITH u, c, count(v) AS score
+WHERE NOT EXISTS { MATCH (u)-[:RATED|WATCHLISTED]->(c) }
+RETURN c.id AS id, c.title AS title, c.year AS year, score
+ORDER BY score DESC, id LIMIT $limit;
+
+// Graph Query 3: regular = at least two films with the director.
+MATCH (d:Person {id: $directorId})-[:DIRECTED]->(m:Movie)<-[:ACTED_IN]-(a:Person)
 WHERE a <> d
 WITH d, a, count(DISTINCT m) AS films
 WITH d, collect(a) AS worked, collect(CASE WHEN films >= 2 THEN a END) AS regulars
