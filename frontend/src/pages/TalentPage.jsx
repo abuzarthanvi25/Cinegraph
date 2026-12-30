@@ -4,6 +4,7 @@ import { getTalent } from '../api/insights'
 import { GENRES } from '../constants'
 import { DataTable, PageHeader, Status, fmt, useLoad } from '../components/Shared'
 import { initials } from '../components/format'
+import CastingPanel from '../components/CastingPanel'
 
 const MIN_YEAR = 1800
 const MAX_YEAR = 2100
@@ -30,8 +31,8 @@ function parseWholeNumber(raw) {
   return Number.isSafeInteger(value) ? value : null
 }
 
-// Analyst Talent page: Query D performance ranking (MongoDB) alongside an honest Step 5a
-// placeholder for Casting suggestions (Neo4j Query G3).
+// Analyst Talent page: Query D performance ranking (MongoDB) and casting suggestions (Neo4j, graph query 3).
+// Each panel reads one database.
 export default function TalentPage() {
   const [applied, setApplied] = useState(DEFAULT_TALENT_FILTERS)
   const [draftRole, setDraftRole] = useState(DEFAULT_TALENT_FILTERS.role)
@@ -120,7 +121,7 @@ export default function TalentPage() {
     <div className="talent-page">
       <PageHeader
         title="Talent"
-        description="Who draws audiences across credited films, and where casting recommendations will appear."
+        description="Who draws audiences, and who could join a director's next cast."
         action={<span className="source">MongoDB analytics · Query D</span>}
       />
 
@@ -285,38 +286,7 @@ export default function TalentPage() {
           </Status>
         </section>
 
-        <aside className="panel casting-placeholder" aria-labelledby="casting-suggestions-heading">
-          <div className="section-title">
-            <div>
-              <h2 id="casting-suggestions-heading" className="with-subtitle">Casting suggestions</h2>
-              <p className="muted subtitle">
-                Living actors close to a director&apos;s regular cast who have not worked with them
-              </p>
-            </div>
-            <span className="source">Neo4j · Step 5a</span>
-          </div>
-
-          <div className="notice" role="status">
-            <strong>Unavailable until Step 5a:</strong> Casting suggestions rely on the Neo4j graph
-            endpoint (<code>Query G3</code>), which has not been migrated yet. No graph request is
-            sent and no placeholder recommendations are fabricated.
-          </div>
-
-          <div className="casting-explainer">
-            <small className="eyebrow">How suggestions will be found (Query G3)</small>
-            <div className="path-flow" aria-label="Planned Neo4j casting traversal path">
-              <span>Director</span>
-              <i aria-hidden="true">directed →</i>
-              <span>Director&apos;s films</span>
-              <i aria-hidden="true">← acted in</i>
-              <span>Regular cast (2+ films)</span>
-              <i aria-hidden="true">acted in →</i>
-              <span>Other films</span>
-              <i aria-hidden="true">← acted in</i>
-              <span>Living actor (not yet cast)</span>
-            </div>
-          </div>
-        </aside>
+        <CastingPanel />
       </div>
     </div>
   )

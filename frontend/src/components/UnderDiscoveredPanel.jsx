@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { GENRES } from '../constants'
 import { DataTable, Status, fmt } from './Shared'
 import { formatLift } from './analyticsHelpers'
@@ -165,15 +166,10 @@ export default function UnderDiscoveredPanel({ applied, defaults, state, onApply
             }],
             ['imdbVotes', 'IMDb votes', value => fmt(value)],
             ['id', 'Movie details', (_value, row) => (
-              <button
-                type="button"
-                className="secondary pending-action"
-                disabled
-                title="Movie details pages are scheduled for Step 5a"
-                aria-label={`Movie details for ${row.title ?? 'this title'} are not yet available (planned for Step 5a)`}
-              >
-                Pending (Step 5a)
-              </button>
+              <Link className="button secondary small-action" to={`/movies/${row.id}`}
+                aria-label={`Movie details for ${row.title ?? 'this title'}`}>
+                View
+              </Link>
             )],
           ]
 
@@ -182,7 +178,7 @@ export default function UnderDiscoveredPanel({ applied, defaults, state, onApply
               <DataTable rows={ranked} columns={columns} />
               <p className="muted panel-note">
                 Genre baseline is computed across all rated titles in {applied.genre} before applying
-                the IMDb vote ceiling. Movie details pages are not yet implemented (planned for Step 5a).
+                the IMDb vote ceiling.
               </p>
             </>
           )

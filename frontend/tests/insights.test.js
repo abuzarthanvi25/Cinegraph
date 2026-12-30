@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { ApiError } from '../src/api/client.js'
 import {
+  getCasting,
   getDemandTrend,
   getSupplyGap,
   getTalent,
@@ -99,6 +100,16 @@ test('getTalent encodes role and optional genre while dropping blank genre value
       '/api/insights/talent?role=ACTOR&yearFrom=2000&minFilms=3&limit=20',
       '/api/insights/talent',
     ],
+  )
+})
+
+test('getCasting encodes the director id and optional parameters', async () => {
+  await getCasting('nm0000229', { minShared: 3, limit: 10 })
+  await getCasting('nm/1')
+
+  assert.deepEqual(
+    calls.map(item => item.url),
+    ['/api/insights/casting/nm0000229?minShared=3&limit=10', '/api/insights/casting/nm%2F1'],
   )
 })
 
