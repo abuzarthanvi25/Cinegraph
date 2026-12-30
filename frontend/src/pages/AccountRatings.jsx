@@ -21,7 +21,8 @@ export default function AccountRatings() {
     setNote('')
     try {
       const result = remove ? await removeRating(movieId) : await rate(movieId, score)
-      setNote(result.graphPending ? 'Saved in MongoDB. Graph update pending.' : 'Rating saved.')
+      const done = remove ? 'Rating removed.' : 'Rating saved.'
+      setNote(result.graphPending ? `${done} Graph update pending.` : done)
       setEditing(null)
       if (remove && data.length === 1 && page > 0) setPage(page - 1)
       else reload()

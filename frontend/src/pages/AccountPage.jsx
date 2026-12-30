@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { startTransition, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { editAccount, deleteAccount } from '../api/accounts'
 import { useAuth } from '../context/AuthContext'
@@ -42,8 +42,12 @@ export default function AccountPage() {
     setError('')
     try {
       const result = await deleteAccount()
-      logout()
-      navigate('/', { replace: true, state: { accountDeleted: true, graphPending: result.graphPending } })
+      // Router navigation runs as a transition; logging out in the same transition stops the Guard
+      // from redirecting to /login before the catalogue renders.
+      startTransition(() => {
+        navigate('/', { replace: true, state: { accountDeleted: true, graphPending: result.graphPending } })
+        logout()
+      })
     } catch (failure) {
       setError(failure.message)
       setConfirm(false)
