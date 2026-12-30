@@ -203,13 +203,13 @@ Step 5a: `GraphRepository.java`, `GraphService.java`, `GraphController.java`, `G
 
 - **One database per read:** every endpoint runs one Cypher statement on Neo4j. `GET` requests authorize from the JWT role (D-2), so they never touch MongoDB.
 - **Indexes:** the uniqueness constraints `movie_id`, `user_id` and `person_id` in `databases/scripts/constraints.cypher` give the index lookup for the starting node. The rest of each query is relationship traversal, so no other index is needed.
-- **Bounds:** the reference G1 and G2 followed every matching path. On the full graph (87,585 movies, 15,001 users, 2,398,746 `RATED`) that was too slow (X-01, X-02), so both now sample a fixed number of paths (constants in `GraphRepository`).
+- **Bounds:** the reference graph queries 1 and 2 followed every matching path. On the full graph (87,585 movies, 15,001 users, 2,398,746 `RATED`) that was too slow (X-01, X-02), so both now sample a fixed number of paths (constants in `GraphRepository`).
 
 | Query | Endpoint | Access | Decision it supports |
 |---|---|---|---|
-| **G1 — Also liked** | `GET /api/movies/{id}/also-liked?limit=20` | public | Movie page: what to watch next |
-| **G2 — Recommendations** | `GET /api/users/me/recommendations?limit=20` | signed-in user | "For you" page |
-| **G3 — Casting suggestions** | `GET /api/insights/casting/{directorId}?minShared=2&limit=20` | `ANALYST`, `ADMIN` | Which actors a director could cast next |
+| **Graph query 1 — Also liked** | `GET /api/movies/{id}/also-liked?limit=20` | public | Movie page: what to watch next |
+| **Graph query 2 — Recommendations** | `GET /api/users/me/recommendations?limit=20` | signed-in user | "For you" page |
+| **Graph query 3 — Casting suggestions** | `GET /api/insights/casting/{directorId}?minShared=2&limit=20` | `ANALYST`, `ADMIN` | Which actors a director could cast next |
 
 The watchlist (`GET/POST/DELETE /api/users/me/watchlist[/{movieId}]`) is a `WATCHLISTED` edge owned by Neo4j. It is not queued in the outbox: if Neo4j is down the write fails. A newly registered user gets a `User` node through the outbox; until then a watchlist write returns 404.
 
@@ -261,12 +261,12 @@ Neo4j 5 in local Docker, `cinegraph_stage_full` snapshot, warm cache, `cypher-sh
 
 | Query | Input | Reference (unbounded) | Step 5a |
 |---|---|---:|---:|
-| G1 | movie 318 (most rated, 7,619 ratings) | 1.31 s | 0.09–0.11 s |
-| G1 | movies 356, 1 | — | 0.11–0.13 s |
-| G2 | median user (73 ratings) | **109.5 s** | 0.10 s |
-| G2 | 300-rating user | — | 0.07 s |
-| G2 | heaviest user (5,812 ratings) | — | 0.11 s |
-| G3 | Spielberg (`nm0000229`) | 0.01 s | same query |
-| G3 | Michael Curtiz (most director–cast links) | 0.02 s | same query |
+| Graph query 1 | movie 318 (most rated, 7,619 ratings) | 1.31 s | 0.09–0.11 s |
+| Graph query 1 | movies 356, 1 | — | 0.11–0.13 s |
+| Graph query 2 | median user (73 ratings) | **109.5 s** | 0.10 s |
+| Graph query 2 | 300-rating user | — | 0.07 s |
+| Graph query 2 | heaviest user (5,812 ratings) | — | 0.11 s |
+| Graph query 3 | Spielberg (`nm0000229`) | 0.01 s | same query |
+| Graph query 3 | Michael Curtiz (most director–cast links) | 0.02 s | same query |
 
-Through the API (`/api/movies/318/also-liked`, warm): 0.13 s; `/api/users/me/recommendations` for a new account with one rating and two watchlisted movies: 0.06–0.09 s. Targets were G1 < 500 ms and G2 < 2 s.
+Through the API (`/api/movies/318/also-liked`, warm): 0.13 s; `/api/users/me/recommendations` for a new account with one rating and two watchlisted movies: 0.06–0.09 s. Targets were graph query 1 < 500 ms and graph query 2 < 2 s.

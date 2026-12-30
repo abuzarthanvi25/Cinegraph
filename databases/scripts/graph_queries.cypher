@@ -1,5 +1,5 @@
 // Same queries as backend GraphRepository.java. Bounds are parameters:
-// raters = 500, G2 seeds = 20 and neighbours = 50 (see docs/queries.md, X-01/X-02).
+// graph query 1 raters = 500, graph query 2 seeds = 20 and neighbours = 50 (see docs/queries.md, X-01/X-02).
 
 // Graph Query 1: movies also liked (4+) by a sample of the movie's 4+ raters.
 MATCH (m:Movie {id: $id})<-[r1:RATED]-(v:User)
