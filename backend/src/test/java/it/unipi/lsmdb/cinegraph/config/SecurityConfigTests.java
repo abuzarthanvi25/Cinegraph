@@ -1,9 +1,11 @@
 package it.unipi.lsmdb.cinegraph.config;
 
 import com.mongodb.MongoTimeoutException;
+import it.unipi.lsmdb.cinegraph.dto.AdminDtos.Health;
 import it.unipi.lsmdb.cinegraph.repository.mongo.AnalyticsRepository;
 import it.unipi.lsmdb.cinegraph.repository.mongo.CatalogueRepository;
 import it.unipi.lsmdb.cinegraph.repository.mongo.UserRepository;
+import it.unipi.lsmdb.cinegraph.service.AdminService;
 import it.unipi.lsmdb.cinegraph.service.TokenService;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
@@ -12,6 +14,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -23,6 +26,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
+import java.util.List;
 import java.util.Map;
 
 import static org.mockito.Mockito.verify;
@@ -63,6 +67,10 @@ class SecurityConfigTests {
     @MockitoBean
     private AnalyticsRepository analytics;
 
+    // The real AdminController serves /api/admin/**; mock its service so security tests stay DB-free.
+    @MockitoBean
+    private AdminService adminService;
+
     @RestController
     static class ProbeController {
         @GetMapping("/api/users/me/probe")
@@ -93,16 +101,6 @@ class SecurityConfigTests {
         @PostMapping("/api/insights/probe")
         Map<String, String> insightsWrite() {
             return Map.of("ok", "insights-write");
-        }
-
-        @GetMapping("/api/admin/health")
-        Map<String, String> adminHealth() {
-            return Map.of("ok", "admin");
-        }
-
-        @PostMapping("/api/admin/movies")
-        Map<String, String> adminCreateMovie() {
-            return Map.of("ok", "created");
         }
     }
 
@@ -185,11 +183,20 @@ class SecurityConfigTests {
         mvc.perform(get("/api/insights/demand-trend").header(HttpHeaders.AUTHORIZATION, "Bearer " + analystToken))
                 .andExpect(status().isOk());
 
-        mvc.perform(get("/api/admin/health").header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
-                .andExpect(status().isOk());
+        when(adminService.health())
+                .thenReturn(new Health(true, true, "mongo1:27017", List.of("mongo1:27017"), 0L, 0L, 0L));
 
-        // Role hierarchy enforcement on GET: USER cannot access insights; ANALYST cannot access admin
+        mvc.perform(get("/api/admin/health").header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mongo").value(true));
+
+        // Role hierarchy enforcement on GET: USER cannot access insights/admin; ANALYST cannot access admin
         mvc.perform(get("/api/insights/demand-trend").header(HttpHeaders.AUTHORIZATION, "Bearer " + userToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("Access denied"));
+
+        mvc.perform(get("/api/admin/health").header(HttpHeaders.AUTHORIZATION, "Bearer " + userToken))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.status").value(403))
                 .andExpect(jsonPath("$.error").value("Access denied"));
@@ -242,10 +249,23 @@ class SecurityConfigTests {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error").value("Access denied"));
 
-        // Admin write succeeds when MongoDB confirms ADMIN
+        // Demoted admin: JWT still says ADMIN, but MongoDB now says ANALYST -> 403 on write
+        String demotedAdminToken = tokens.issue("demoted-admin", "ADMIN");
+        when(users.findById("demoted-admin")).thenReturn(activeUser("demoted-admin", "ANALYST"));
+        mvc.perform(post("/api/admin/movies")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + demotedAdminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Blocked Movie\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("Access denied"));
+
+        // Admin write succeeds through real AdminController when MongoDB confirms ADMIN
         String adminToken = tokens.issue("admin-1", "ADMIN");
         when(users.findById("admin-1")).thenReturn(activeUser("admin-1", "ADMIN"));
-        mvc.perform(post("/api/admin/movies").header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+        mvc.perform(post("/api/admin/movies")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Allowed Movie\"}"))
                 .andExpect(status().isOk());
     }
 
