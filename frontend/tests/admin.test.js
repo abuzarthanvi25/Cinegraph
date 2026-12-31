@@ -388,3 +388,41 @@ test('AdminOperationsPage renders health, IMDb refresh, roles, rating moderation
   assert.match(html, /Edit a person/)
   assert.match(html, /Load by Person ID/)
 })
+
+// 4. Cross-stack route parity between React Router (App.jsx) and Spring Boot (FrontendController.java)
+test('every React Router path matches FrontendController without intercepting API or static routes', () => {
+  const appSource = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8')
+  const controllerSource = readFileSync(
+    new URL(
+      '../../backend/src/main/java/it/unipi/lsmdb/cinegraph/controller/FrontendController.java',
+      import.meta.url,
+    ),
+    'utf8',
+  )
+
+  const reactRoutes = [...appSource.matchAll(/<Route\s+path="([^"]+)"/g)]
+    .map(match => match[1])
+    .filter(path => path !== '/' && path !== '*')
+    .map(path => path.replace(/:([A-Za-z0-9_]+)/g, '{$1}'))
+    .sort()
+
+  const mappingBlock = controllerSource.match(/@GetMapping\(\{([\s\S]*?)\}\)/)
+  assert.ok(mappingBlock, 'Expected explicit @GetMapping({...}) list in FrontendController.java')
+
+  const springRoutes = [...mappingBlock[1].matchAll(/"([^"]+)"/g)]
+    .map(match => match[1])
+    .sort()
+
+  assert.equal(reactRoutes.length, 13)
+  assert.deepEqual(springRoutes, reactRoutes)
+
+  // Ensure root /, wildcards, API endpoints, static assets, and Swagger paths are never intercepted.
+  for (const route of springRoutes) {
+    assert.notEqual(route, '/')
+    assert.equal(route.includes('*'), false, `Wildcard not allowed in SPA route: ${route}`)
+    assert.equal(route.startsWith('/api'), false, `API route must not be mapped as SPA: ${route}`)
+    assert.equal(route.startsWith('/assets'), false, `Asset route must not be mapped as SPA: ${route}`)
+    assert.equal(route.startsWith('/swagger-ui'), false, `Swagger UI must not be mapped as SPA: ${route}`)
+    assert.equal(route.startsWith('/v3/api-docs'), false, `OpenAPI docs must not be mapped as SPA: ${route}`)
+  }
+})
