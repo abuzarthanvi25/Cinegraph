@@ -30,17 +30,19 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.zip.GZIPInputStream;
 import org.bson.Document;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 // Administrator write operations, IMDb ratings refresh, and cross-store health reporting.
 // MongoDB is updated first inside a primary majority-journaled transaction together with a
-// pending_sync outbox event; SyncService then replays current MongoDB state to Neo4j.
+// pending_sync outbox event (and a durable cascade task when bulk denormalized copies must update);
+// SyncService replays current state to Neo4j and RatingCascadeService drains bounded Mongo batches.
 @Service // Registers this class as a Spring-managed service bean
 public class AdminService {
 
+    private static final Logger log = LoggerFactory.getLogger(AdminService.class);
     private static final int MAX_TEXT_LENGTH = 500;
     private static final int MIN_YEAR = 1800;
     private static final int MAX_YEAR = 2100;
@@ -52,28 +54,30 @@ public class AdminService {
     private final MutationRepository mongo;
     private final GraphSyncRepository graph;
     private final SyncService sync;
+    private final RatingCascadeService cascades;
     private final String imdbFile;
 
     public AdminService(
             MutationRepository mongo,
             GraphSyncRepository graph,
             SyncService sync,
+            RatingCascadeService cascades,
             @Value("${cinegraph.imdb.ratings-file:}") String imdbFile) {
         this.mongo = mongo;
         this.graph = graph;
         this.sync = sync;
+        this.cascades = cascades;
         this.imdbFile = imdbFile == null ? "" : imdbFile.trim();
     }
 
     // Creates (id == null) or edits (id != null) a movie in MongoDB and queues a MOVIE outbox event.
-    // On edit, skips ratings propagation when title and genres are unchanged and rejects title/genre
-    // rewrites on any movie with ratings (verified via O(1) lookup, not ratingStats alone) with 409
-    // until PR 2 introduces bounded counting and durable batched propagation.
+    // When title or genres change on a rated movie, atomically persists a durable MOVIE/SYNC cascade
+    // task inside the same transaction and drains bounded <=500-doc batches immediately after commit.
     public MovieResult saveMovie(Integer id, MovieInput input) {
         if (input == null) {
             throw new IllegalArgumentException("Movie input is required");
         }
-        record Change(Document movie, long sequence) {}
+        record Change(Document movie, long sequence, String cascadeTaskId) {}
 
         Change result = mongo.transaction(tx -> {
             int movieId = id == null ? tx.nextMovieId() : id;
@@ -83,6 +87,7 @@ public class AdminService {
             }
 
             Document updated = buildMovieDocument(tx, movieId, input, old);
+            String cascadeTaskId = null;
             if (old == null) {
                 tx.insert("movies", updated);
             } else {
@@ -91,34 +96,32 @@ public class AdminService {
                         old.getList("genres", String.class, List.of()),
                         updated.getList("genres", String.class, List.of()));
 
-                if (titleChanged || genresChanged) {
-                    // Check both ratingStats and an O(1) index-backed ratings lookup so a drifted
-                    // ratingStats.count can never slip past the PR 1 safety boundary.
-                    boolean hasRatings = ratingCount(old) > 0
-                            || tx.find("ratings", eq("movieId", movieId)) != null;
-                    if (hasRatings) {
-                        throw new ResponseStatusException(
-                                HttpStatus.CONFLICT,
-                                "Changing title or genres on rated movies requires batched propagation");
-                    }
-                }
+                boolean needsRatingCascade = (titleChanged || genresChanged)
+                        && (ratingCount(old) > 0 || tx.find("ratings", eq("movieId", movieId)) != null);
 
                 tx.replace("movies", updated);
                 propagateMovieEdit(tx, movieId, updated, titleChanged);
+
+                if (needsRatingCascade) {
+                    // Persist durable MOVIE/SYNC cascade in the same transaction as the movie update.
+                    cascadeTaskId = tx.upsertMovieCascade(movieId, MutationRepository.ACTION_SYNC);
+                }
             }
 
             // Enqueue the outbox event in the same MongoDB transaction so Neo4j catches up safely.
             long sequence = tx.enqueue("MOVIE", new Document("id", movieId));
-            return new Change(updated, sequence);
+            return new Change(updated, sequence, cascadeTaskId);
         });
+
+        drainCascadeQuietly(result.cascadeTaskId());
 
         // Attempt immediate Neo4j replay after commit; if Neo4j is down, the event remains durable.
         return new MovieResult(CatalogueService.toMovie(result.movie()), sync.pendingAfter(result.sequence()));
     }
 
     // Edits a person's metadata in MongoDB and enqueues a PERSON outbox event for Neo4j.
-    // Birth/death-year-only edits and renames of uncredited people execute immediately; renames of
-    // people with credited movies are rejected with 409 before any write until PR 2 adds batching.
+    // When name changes for a credited person, atomically persists a durable PERSON/SYNC cascade task
+    // inside the same transaction and drains bounded <=500-doc movieRoles batches after commit.
     public PersonResult editPerson(String id, PersonInput input) {
         if (input == null) {
             throw new IllegalArgumentException("Person input is required");
@@ -133,7 +136,7 @@ public class AdminService {
             throw new IllegalArgumentException("Death year before birth year");
         }
 
-        record Change(Document person, long sequence) {}
+        record Change(Document person, long sequence, String cascadeTaskId) {}
 
         Change result = mongo.transaction(tx -> {
             Document person = tx.get("people", personId);
@@ -141,30 +144,45 @@ public class AdminService {
                 throw new NotFoundException("Person not found");
             }
             boolean nameChanged = !Objects.equals(person.getString("name"), name);
-            if (nameChanged) {
-                // O(1) index-backed check (movies.movieRoles.personId) avoids fetching an unbounded
-                // movie list; bulk movieRoles renames wait for PR 2 batched propagation.
-                boolean hasCreditedMovies = tx.find("movies", eq("movieRoles.personId", personId)) != null;
-                if (hasCreditedMovies) {
-                    throw new ResponseStatusException(
-                            HttpStatus.CONFLICT,
-                            "Renaming a person with credited movies requires batched propagation");
-                }
-            }
 
             person.put("name", name);
             person.put("birthYear", input.birthYear());
             person.put("deathYear", input.deathYear());
             tx.replace("people", person);
 
+            String cascadeTaskId = null;
+            if (nameChanged && tx.find("movies", eq("movieRoles.personId", personId)) != null) {
+                // O(1) index-backed check avoids loading movie lists; bulk movieRoles updates run in
+                // bounded fenced batches via RatingCascadeService and MaintenanceScheduler.
+                cascadeTaskId = tx.upsertPersonCascade(personId);
+            }
+
             long sequence = tx.enqueue("PERSON", new Document("id", personId));
-            return new Change(person, sequence);
+            return new Change(person, sequence, cascadeTaskId);
         });
+
+        drainCascadeQuietly(result.cascadeTaskId());
 
         return new PersonResult(CatalogueService.toPerson(result.person()), sync.pendingAfter(result.sequence()));
     }
 
-    // Reports MongoDB replica-set status, Neo4j reachability, and outbox queue counters independently.
+    // Best-effort inline drain: once the authoritative MongoDB transaction commits, a transient
+    // cascade drain failure must not report HTTP 500; MaintenanceScheduler will resume the task.
+    private void drainCascadeQuietly(String cascadeTaskId) {
+        if (cascadeTaskId == null) {
+            return;
+        }
+        try {
+            cascades.drainTask(cascadeTaskId, RatingCascadeService.DEFAULT_INLINE_BATCH_BUDGET);
+        } catch (RuntimeException failure) {
+            log.warn(
+                    "Post-commit cascade drain deferred for {}: {}",
+                    cascadeTaskId,
+                    failure.getClass().getSimpleName());
+        }
+    }
+
+    // Reports MongoDB replica-set status, Neo4j reachability, and outbox/cascade queue counters.
     // This is the only endpoint that contacts both stores (see PROJECT_CONTEXT.md §7).
     public Health health() {
         boolean mongoOk = false;
@@ -179,15 +197,15 @@ public class AdminService {
             Document hello = mongo.mongoHealth();
             long backlog = mongo.backlog();
             long parked = mongo.parkedCount();
-            // Mark MongoDB healthy only after replica-set probe and outbox counter reads all succeed,
+            long activeCascades = cascades.pendingCount();
+            // Mark MongoDB healthy only after replica-set probe and all counter reads succeed,
             // so unavailable counters stay null and healthy zero counters are always 0.
             mongoOk = true;
             primary = hello.getString("primary");
             members = hello.getList("hosts", String.class, List.of());
             pendingSync = backlog;
             parkedSync = parked;
-            // PR 2 introduces durable rating-cascade tasks; PR 1 reports 0 while MongoDB is reachable.
-            pendingCascades = 0L;
+            pendingCascades = activeCascades;
         } catch (RuntimeException ignored) {
             // Report MongoDB as offline without hiding Neo4j reachability.
         }

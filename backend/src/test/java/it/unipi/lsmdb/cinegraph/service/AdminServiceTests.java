@@ -39,7 +39,6 @@ import org.bson.Document;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.web.server.ResponseStatusException;
 
 class AdminServiceTests {
 
@@ -47,6 +46,7 @@ class AdminServiceTests {
     private MutationRepository.Tx tx;
     private GraphSyncRepository graph;
     private SyncService sync;
+    private RatingCascadeService cascades;
     private AdminService service;
 
     @SuppressWarnings("unchecked")
@@ -56,7 +56,8 @@ class AdminServiceTests {
         tx = mock(MutationRepository.Tx.class);
         graph = mock(GraphSyncRepository.class);
         sync = mock(SyncService.class);
-        service = new AdminService(mongo, graph, sync, "");
+        cascades = mock(RatingCascadeService.class);
+        service = new AdminService(mongo, graph, sync, cascades, "");
         when(mongo.transaction(any()))
                 .thenAnswer(invocation ->
                         ((Function<MutationRepository.Tx, Object>) invocation.getArgument(0)).apply(tx));
@@ -218,39 +219,44 @@ class AdminServiceTests {
     }
 
     @Test
-    void editMovieRejectsTitleOrGenreChangeOnRatedMovieWith409BeforeAnyWrite() {
+    void editMovieQueuesDurableSyncCascadeAndDrainsOnRatedMovie() {
         Document rated = movieDoc(42, "Night Train", List.of("Drama"), stats(5L, 20.0, 4.0));
         when(tx.get("movies", 42)).thenReturn(rated);
+        when(tx.upsertMovieCascade(42, MutationRepository.ACTION_SYNC)).thenReturn("cascade:movie:42");
+        when(tx.enqueue(eq("MOVIE"), any())).thenReturn(22L);
+        when(sync.pendingAfter(22L)).thenReturn(false);
 
-        ResponseStatusException titleConflict = assertThrows(ResponseStatusException.class, () ->
-                service.saveMovie(42, new MovieInput(
-                        "Renamed Train", 2020, 110, List.of("Drama"), null, null, null, List.of())));
-        assertEquals(409, titleConflict.getStatusCode().value());
+        MovieResult result = service.saveMovie(42, new MovieInput(
+                "Renamed Train", 2020, 110, List.of("Comedy"), null, null, null, List.of()));
 
-        ResponseStatusException genreConflict = assertThrows(ResponseStatusException.class, () ->
-                service.saveMovie(42, new MovieInput(
-                        "Night Train", 2020, 110, List.of("Comedy"), null, null, null, List.of())));
-        assertEquals(409, genreConflict.getStatusCode().value());
+        assertEquals("Renamed Train", result.movie().title());
+        assertEquals(List.of("Comedy"), result.movie().genres());
+        assertFalse(result.graphPending());
 
-        verify(tx, never()).replace(any(), any());
-        verify(tx, never()).updateMany(any(), any(), any());
-        verify(tx, never()).enqueue(any(), any());
-        verifyNoInteractions(sync);
+        verify(tx).replace(eq("movies"), argThat(doc -> "Renamed Train".equals(doc.getString("title"))));
+        verify(tx).upsertMovieCascade(42, MutationRepository.ACTION_SYNC);
+        verify(tx).enqueue(eq("MOVIE"), argThat(keys -> keys.getInteger("id") == 42));
+        verify(tx, never()).updateMany(eq("ratings"), any(), any());
+        verify(cascades).drainTask("cascade:movie:42", RatingCascadeService.DEFAULT_INLINE_BATCH_BUDGET);
     }
 
     @Test
-    void editMovieRejectsTitleChangeWhenRatingStatsDriftedToZeroButRatingDocExists() {
+    void editMovieQueuesDurableCascadeWhenRatingStatsDriftedToZeroButRatingDocExists() {
         Document drifted = movieDoc(42, "Night Train", List.of("Drama"), stats(0L, 0.0, null));
         when(tx.get("movies", 42)).thenReturn(drifted);
         when(tx.find(eq("ratings"), any())).thenReturn(new Document("_id", "u1:42").append("movieId", 42));
+        when(tx.upsertMovieCascade(42, MutationRepository.ACTION_SYNC)).thenReturn("cascade:movie:42");
+        when(tx.enqueue(eq("MOVIE"), any())).thenReturn(23L);
+        when(sync.pendingAfter(23L)).thenReturn(true);
 
-        ResponseStatusException conflict = assertThrows(ResponseStatusException.class, () ->
-                service.saveMovie(42, new MovieInput(
-                        "Renamed Train", 2020, 110, List.of("Drama"), null, null, null, List.of())));
+        MovieResult result = service.saveMovie(42, new MovieInput(
+                "Renamed Train", 2020, 110, List.of("Drama"), null, null, null, List.of()));
 
-        assertEquals(409, conflict.getStatusCode().value());
-        verify(tx, never()).replace(any(), any());
-        verify(tx, never()).enqueue(any(), any());
+        assertEquals("Renamed Train", result.movie().title());
+        assertTrue(result.graphPending());
+        verify(tx).upsertMovieCascade(42, MutationRepository.ACTION_SYNC);
+        verify(tx).enqueue(eq("MOVIE"), argThat(keys -> keys.getInteger("id") == 42));
+        verify(cascades).drainTask("cascade:movie:42", RatingCascadeService.DEFAULT_INLINE_BATCH_BUDGET);
     }
 
     @Test
@@ -298,19 +304,41 @@ class AdminServiceTests {
     }
 
     @Test
-    void editPersonRejectsRenameOfCreditedPersonWith409BeforeAnyWrite() {
+    void editPersonQueuesDurablePersonCascadeAndDrainsForCreditedPerson() {
         Document existing = personDoc("nm0000001", "Ana Rossi", 1980, null);
         when(tx.get("people", "nm0000001")).thenReturn(existing);
         when(tx.find(eq("movies"), any())).thenReturn(new Document("_id", 42));
+        when(tx.upsertPersonCascade("nm0000001")).thenReturn("cascade:person:nm0000001");
+        when(tx.enqueue(eq("PERSON"), any())).thenReturn(32L);
+        when(sync.pendingAfter(32L)).thenReturn(false);
 
-        ResponseStatusException conflict = assertThrows(ResponseStatusException.class, () ->
-                service.editPerson("nm0000001", new PersonInput("Anna Rossi", 1980, null)));
+        PersonResult result = service.editPerson("nm0000001", new PersonInput("Anna Rossi", 1980, null));
 
-        assertEquals(409, conflict.getStatusCode().value());
+        assertEquals("Anna Rossi", result.person().name());
+        assertFalse(result.graphPending());
         verify(tx, never()).list(any(), any());
-        verify(tx, never()).replace(any(), any());
-        verify(tx, never()).enqueue(any(), any());
-        verifyNoInteractions(sync);
+        verify(tx).replace(eq("people"), argThat(doc -> "Anna Rossi".equals(doc.getString("name"))));
+        verify(tx).upsertPersonCascade("nm0000001");
+        verify(tx).enqueue(eq("PERSON"), argThat(keys -> "nm0000001".equals(keys.getString("id"))));
+        verify(cascades).drainTask("cascade:person:nm0000001", RatingCascadeService.DEFAULT_INLINE_BATCH_BUDGET);
+    }
+
+    @Test
+    void postCommitCascadeDrainFailureDoesNotFailAlreadyCommittedAdminMutation() {
+        Document rated = movieDoc(42, "Night Train", List.of("Drama"), stats(10L, 40.0, 4.0));
+        when(tx.get("movies", 42)).thenReturn(rated);
+        when(tx.upsertMovieCascade(42, MutationRepository.ACTION_SYNC)).thenReturn("cascade:movie:42");
+        when(tx.enqueue(eq("MOVIE"), any())).thenReturn(40L);
+        when(sync.pendingAfter(40L)).thenReturn(false);
+        when(cascades.drainTask("cascade:movie:42", RatingCascadeService.DEFAULT_INLINE_BATCH_BUDGET))
+                .thenThrow(new RuntimeException("transient primary stall"));
+
+        MovieResult result = service.saveMovie(42, new MovieInput(
+                "Night Train II", 2020, 110, List.of("Drama"), null, null, null, List.of()));
+
+        assertEquals("Night Train II", result.movie().title());
+        assertFalse(result.graphPending());
+        verify(sync).pendingAfter(40L);
     }
 
     @Test
@@ -342,7 +370,7 @@ class AdminServiceTests {
             return (long) rows.size();
         });
 
-        AdminService tsvService = new AdminService(mongo, graph, sync, tsv.toString());
+        AdminService tsvService = new AdminService(mongo, graph, sync, cascades, tsv.toString());
         Refresh refresh = tsvService.refreshImdb();
 
         assertEquals(1005L, refresh.sourceRows());
@@ -354,7 +382,7 @@ class AdminServiceTests {
             out.write("tconst\taverageRating\tnumVotes\n");
             out.write("tt0114709\t8.3\t1050000\n");
         }
-        AdminService gzService = new AdminService(mongo, graph, sync, gz.toString());
+        AdminService gzService = new AdminService(mongo, graph, sync, cascades, gz.toString());
         Refresh gzRefresh = gzService.refreshImdb();
         assertEquals(1L, gzRefresh.sourceRows());
         assertEquals(1L, gzRefresh.modifiedMovies());
@@ -365,13 +393,13 @@ class AdminServiceTests {
             throws IOException {
         assertThrows(IllegalArgumentException.class, () -> service.refreshImdb());
 
-        AdminService missing = new AdminService(mongo, graph, sync, dir.resolve("missing.tsv").toString());
+        AdminService missing = new AdminService(mongo, graph, sync, cascades, dir.resolve("missing.tsv").toString());
         assertThrows(IllegalArgumentException.class, missing::refreshImdb);
 
         Path badHeader = dir.resolve("bad-header.tsv");
         Files.writeString(badHeader, "id\trating\tvotes\ntt0114709\t8.3\t100\n", StandardCharsets.UTF_8);
         assertThrows(IllegalArgumentException.class,
-                () -> new AdminService(mongo, graph, sync, badHeader.toString()).refreshImdb());
+                () -> new AdminService(mongo, graph, sync, cascades, badHeader.toString()).refreshImdb());
 
         // Malformed row past the 1,000-row batch boundary must fail in Pass 1 with ZERO DB writes.
         Path malformedLate = dir.resolve("malformed-late.tsv");
@@ -383,7 +411,7 @@ class AdminServiceTests {
         Files.writeString(malformedLate, content.toString(), StandardCharsets.UTF_8);
 
         assertThrows(IllegalArgumentException.class,
-                () -> new AdminService(mongo, graph, sync, malformedLate.toString()).refreshImdb());
+                () -> new AdminService(mongo, graph, sync, cascades, malformedLate.toString()).refreshImdb());
 
         verify(mongo, never()).refreshImdb(any());
     }
@@ -395,6 +423,7 @@ class AdminServiceTests {
         when(mongo.mongoHealth()).thenReturn(hello);
         when(mongo.backlog()).thenReturn(0L);
         when(mongo.parkedCount()).thenReturn(0L);
+        when(cascades.pendingCount()).thenReturn(0L);
         when(graph.ping()).thenReturn(true);
 
         Health allUpZero = service.health();
@@ -408,13 +437,14 @@ class AdminServiceTests {
 
         when(mongo.backlog()).thenReturn(7L);
         when(mongo.parkedCount()).thenReturn(2L);
+        when(cascades.pendingCount()).thenReturn(3L);
         when(graph.ping()).thenThrow(new RuntimeException("Neo4j down"));
         Health neoDown = service.health();
         assertTrue(neoDown.mongo());
         assertFalse(neoDown.neo4j());
         assertEquals(7L, neoDown.pendingSync());
         assertEquals(2L, neoDown.parkedSync());
-        assertEquals(0L, neoDown.pendingCascades());
+        assertEquals(3L, neoDown.pendingCascades());
 
         // Mid-probe Mongo failure must leave mongo=false and all counters strictly null (never 0).
         when(mongo.parkedCount()).thenThrow(new RuntimeException("Primary stepped down"));
