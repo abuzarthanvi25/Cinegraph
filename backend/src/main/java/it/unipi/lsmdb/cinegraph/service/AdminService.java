@@ -6,6 +6,7 @@ import static com.mongodb.client.model.Filters.nin;
 import static com.mongodb.client.model.Updates.pull;
 import static com.mongodb.client.model.Updates.set;
 
+import it.unipi.lsmdb.cinegraph.dto.AccountDtos.Mutation;
 import it.unipi.lsmdb.cinegraph.dto.AdminDtos.Credit;
 import it.unipi.lsmdb.cinegraph.dto.AdminDtos.Health;
 import it.unipi.lsmdb.cinegraph.dto.AdminDtos.MovieInput;
@@ -117,6 +118,57 @@ public class AdminService {
 
         // Attempt immediate Neo4j replay after commit; if Neo4j is down, the event remains durable.
         return new MovieResult(CatalogueService.toMovie(result.movie()), sync.pendingAfter(result.sequence()));
+    }
+
+    // Deletes a movie safely without unbounded rating-delete transactions (X-06):
+    // 1. In one bounded primary SNAPSHOT transaction: deletes movies._id (serializing against any
+    //    concurrent RatingService.rate() write conflict on the same movies document), pulls
+    //    people.knownFor entries (bounded by people { "knownFor.movieId": 1 }), enqueues the MOVIE
+    //    outbox event for Neo4j DETACH DELETE, and persists/supersedes the durable MOVIE/DELETE task.
+    // 2. After commit: runs best-effort bounded inline batches (<=500 docs/tx); MaintenanceScheduler
+    //    or a repeated DELETE call safely resumes any unfinished batches after a crash.
+    public Mutation deleteMovie(int id) {
+        record DeleteResult(Long sequence, String cascadeTaskId) {}
+
+        DeleteResult result = mongo.transaction(tx -> {
+            String taskId = MutationRepository.movieCascadeId(id);
+            Document existing = tx.get("movies", id);
+            Document activeTask = tx.find("pending_sync", eq("_id", taskId));
+            boolean hasActiveCascade = activeTask != null
+                    && MutationRepository.CASCADE_KIND.equals(activeTask.getString("kind"));
+
+            if (existing == null) {
+                // Idempotent retry: if the movie was already deleted, resume any unfinished DELETE
+                // cascade (or schedule one if orphaned ratings remain) without re-enqueueing MOVIE.
+                if (hasActiveCascade) {
+                    if (!MutationRepository.ACTION_DELETE.equals(activeTask.getString("action"))) {
+                        return new DeleteResult(null, tx.upsertMovieCascade(id, MutationRepository.ACTION_DELETE));
+                    }
+                    return new DeleteResult(null, taskId);
+                }
+                if (tx.find("ratings", eq("movieId", id)) != null) {
+                    return new DeleteResult(null, tx.upsertMovieCascade(id, MutationRepository.ACTION_DELETE));
+                }
+                return new DeleteResult(null, null);
+            }
+
+            tx.delete("movies", id);
+            tx.updateMany(
+                    "people",
+                    eq("knownFor.movieId", id),
+                    pull("knownFor", new Document("movieId", id)));
+            long sequence = tx.enqueue("MOVIE", new Document("id", id));
+
+            String cascadeTaskId = null;
+            if (hasActiveCascade || tx.find("ratings", eq("movieId", id)) != null) {
+                cascadeTaskId = tx.upsertMovieCascade(id, MutationRepository.ACTION_DELETE);
+            }
+            return new DeleteResult(sequence, cascadeTaskId);
+        });
+
+        drainCascadeQuietly(result.cascadeTaskId());
+        boolean graphPending = result.sequence() != null && sync.pendingAfter(result.sequence());
+        return new Mutation(graphPending);
     }
 
     // Edits a person's metadata in MongoDB and enqueues a PERSON outbox event for Neo4j.

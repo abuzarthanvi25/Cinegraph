@@ -1,6 +1,5 @@
 package it.unipi.lsmdb.cinegraph.controller;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -30,7 +29,6 @@ import it.unipi.lsmdb.cinegraph.service.AdminService;
 import it.unipi.lsmdb.cinegraph.service.RatingService;
 import it.unipi.lsmdb.cinegraph.service.TokenService;
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.List;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
@@ -43,7 +41,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.server.ResponseStatusException;
 
 @SpringBootTest
@@ -97,7 +94,7 @@ class AdminControllerTests {
     }
 
     @Test
-    void servesAllSevenAdminEndpointsForVerifiedAdmin() throws Exception {
+    void servesAllEightAdminEndpointsForVerifiedAdmin() throws Exception {
         String adminToken = bearer("admin-1", "ADMIN");
         when(users.findById("admin-1")).thenReturn(activeAccount("admin-1", "ADMIN"));
 
@@ -107,6 +104,7 @@ class AdminControllerTests {
                 .thenReturn(new MovieResult(sampleMovie(101, "Glasshouse Summer"), false));
         when(adminService.saveMovie(eq(42), any()))
                 .thenReturn(new MovieResult(sampleMovie(42, "Night Train"), true));
+        when(adminService.deleteMovie(42)).thenReturn(new Mutation(true));
         when(adminService.editPerson(eq("nm0000001"), any()))
                 .thenReturn(new PersonResult(new Person("nm0000001", "Ana Rossi", 1980, null, List.of()), false));
         when(ratingService.removeById("user-1:42")).thenReturn(new Mutation(true));
@@ -140,6 +138,11 @@ class AdminControllerTests {
                 .andExpect(jsonPath("$.movie.id").value(42))
                 .andExpect(jsonPath("$.graphPending").value(true));
 
+        mvc.perform(delete("/api/admin/movies/42")
+                        .header(HttpHeaders.AUTHORIZATION, adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.graphPending").value(true));
+
         mvc.perform(put("/api/admin/people/nm0000001")
                         .header(HttpHeaders.AUTHORIZATION, adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -167,6 +170,7 @@ class AdminControllerTests {
                 .andExpect(jsonPath("$.sourceRows").value(1200))
                 .andExpect(jsonPath("$.modifiedMovies").value(845));
 
+        verify(adminService).deleteMovie(42);
         verify(ratingService).removeById("user-1:42");
         verify(accountService).role("user-1", "ANALYST");
     }
@@ -184,6 +188,7 @@ class AdminControllerTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"Blocked\"}"))
                 .andExpect(status().isUnauthorized());
+        mvc.perform(delete("/api/admin/movies/42")).andExpect(status().isUnauthorized());
 
         // USER and ANALYST rejected with 403 on GET and mutations
         for (String token : List.of(userToken, analystToken)) {
@@ -198,6 +203,8 @@ class AdminControllerTests {
                             .header(HttpHeaders.AUTHORIZATION, token)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"title\":\"Blocked\"}"))
+                    .andExpect(status().isForbidden());
+            mvc.perform(delete("/api/admin/movies/42").header(HttpHeaders.AUTHORIZATION, token))
                     .andExpect(status().isForbidden());
             mvc.perform(put("/api/admin/people/nm0000001")
                             .header(HttpHeaders.AUTHORIZATION, token)
@@ -219,31 +226,19 @@ class AdminControllerTests {
     }
 
     @Test
-    void propagatesValidation400NotFound404AndPr1Conflict409ErrorsAsJson() throws Exception {
+    void propagatesValidation400NotFound404AndConflict409ErrorsAsJson() throws Exception {
         String adminToken = bearer("admin-1", "ADMIN");
         when(users.findById("admin-1")).thenReturn(activeAccount("admin-1", "ADMIN"));
 
         when(adminService.saveMovie(eq(42), any())).thenThrow(
-                new ResponseStatusException(HttpStatus.CONFLICT,
-                        "Changing title or genres on rated movies requires batched propagation"));
+                new ResponseStatusException(HttpStatus.CONFLICT, "Conflicting movie state"));
         mvc.perform(put("/api/admin/movies/42")
                         .header(HttpHeaders.AUTHORIZATION, adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"Renamed\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
-                .andExpect(jsonPath("$.error").value(
-                        "Changing title or genres on rated movies requires batched propagation"));
-
-        when(adminService.editPerson(eq("nm0000001"), any())).thenThrow(
-                new ResponseStatusException(HttpStatus.CONFLICT,
-                        "Renaming a person with credited movies requires batched propagation"));
-        mvc.perform(put("/api/admin/people/nm0000001")
-                        .header(HttpHeaders.AUTHORIZATION, adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"Renamed\"}"))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.status").value(409));
+                .andExpect(jsonPath("$.error").value("Conflicting movie state"));
 
         when(accountService.role("u1", "ADMIN")).thenThrow(new IllegalArgumentException("Role must be USER or ANALYST"));
         mvc.perform(put("/api/admin/users/u1/role")
@@ -270,13 +265,24 @@ class AdminControllerTests {
     }
 
     @Test
-    void movieDeletionEndpointIsNotExposedInPr1() {
-        boolean hasMovieDeleteMapping = Arrays.stream(AdminController.class.getDeclaredMethods())
-                .map(method -> method.getAnnotation(DeleteMapping.class))
-                .filter(annotation -> annotation != null)
-                .flatMap(annotation -> Arrays.stream(annotation.value()))
-                .anyMatch(path -> path.startsWith("/movies"));
+    void deleteMovieRejectsDemotedAdminAndReturnsIdempotentMutationResult() throws Exception {
+        String demotedToken = bearer("demoted-admin", "ADMIN");
+        when(users.findById("demoted-admin")).thenReturn(activeAccount("demoted-admin", "USER"));
 
-        assertFalse(hasMovieDeleteMapping, "DELETE /api/admin/movies/{id} must wait for PR 2 (X-06)");
+        // D-2: DELETE is a mutation, so the live role in MongoDB overrides the JWT claim.
+        mvc.perform(delete("/api/admin/movies/42")
+                        .header(HttpHeaders.AUTHORIZATION, demotedToken))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(adminService);
+
+        String adminToken = bearer("admin-1", "ADMIN");
+        when(users.findById("admin-1")).thenReturn(activeAccount("admin-1", "ADMIN"));
+        when(adminService.deleteMovie(404)).thenReturn(new Mutation(false));
+
+        mvc.perform(delete("/api/admin/movies/404")
+                        .header(HttpHeaders.AUTHORIZATION, adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.graphPending").value(false));
+        verify(adminService).deleteMovie(404);
     }
 }

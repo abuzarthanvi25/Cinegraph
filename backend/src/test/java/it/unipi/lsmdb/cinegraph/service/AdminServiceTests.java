@@ -16,6 +16,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import it.unipi.lsmdb.cinegraph.dto.AccountDtos.Mutation;
 import it.unipi.lsmdb.cinegraph.dto.AdminDtos.Credit;
 import it.unipi.lsmdb.cinegraph.dto.AdminDtos.Health;
 import it.unipi.lsmdb.cinegraph.dto.AdminDtos.MovieInput;
@@ -281,6 +282,149 @@ class AdminServiceTests {
         assertThrows(NotFoundException.class, () -> service.saveMovie(404,
                 new MovieInput("Ghost", 2020, 100, List.of(), null, null, null, List.of())));
         verify(tx, never()).replace(any(), any());
+    }
+
+    @Test
+    void deleteMovieRemovesMovieKnownForEnqueuesOutboxSchedulesAndDrainsDeleteCascade() {
+        Document existing = movieDoc(42, "Night Train", List.of("Drama"), stats(50_000L, 180_000.0, 3.6));
+        when(tx.get("movies", 42)).thenReturn(existing);
+        when(tx.find(eq("pending_sync"), any())).thenReturn(null);
+        when(tx.find(eq("ratings"), any())).thenReturn(new Document("_id", "u1:42").append("movieId", 42));
+        when(tx.enqueue(eq("MOVIE"), any())).thenReturn(51L);
+        when(tx.upsertMovieCascade(42, MutationRepository.ACTION_DELETE)).thenReturn("cascade:movie:42");
+        when(sync.pendingAfter(51L)).thenReturn(true);
+
+        Mutation result = service.deleteMovie(42);
+
+        assertTrue(result.graphPending());
+        verify(tx).delete("movies", 42);
+        verify(tx).updateMany(eq("people"), any(), any());
+        verify(tx).enqueue(eq("MOVIE"), argThat(keys -> keys.getInteger("id") == 42));
+        verify(tx).upsertMovieCascade(42, MutationRepository.ACTION_DELETE);
+        verify(tx, never()).deleteMany(any(), any());
+        verify(cascades).drainTask("cascade:movie:42", RatingCascadeService.DEFAULT_INLINE_BATCH_BUDGET);
+        verify(sync).pendingAfter(51L);
+    }
+
+    @Test
+    void deleteMovieSkipsCascadeWhenUnratedAndNoActiveTask() {
+        Document existing = movieDoc(42, "Quiet Film", List.of("Drama"), stats(0L, 0.0, null));
+        when(tx.get("movies", 42)).thenReturn(existing);
+        when(tx.find(eq("pending_sync"), any())).thenReturn(null);
+        when(tx.find(eq("ratings"), any())).thenReturn(null);
+        when(tx.enqueue(eq("MOVIE"), any())).thenReturn(52L);
+        when(sync.pendingAfter(52L)).thenReturn(false);
+
+        Mutation result = service.deleteMovie(42);
+
+        assertFalse(result.graphPending());
+        verify(tx).delete("movies", 42);
+        verify(tx).updateMany(eq("people"), any(), any());
+        verify(tx).enqueue(eq("MOVIE"), argThat(keys -> keys.getInteger("id") == 42));
+        verify(tx, never()).upsertMovieCascade(eq(42), any());
+        verify(tx, never()).deleteMany(any(), any());
+        verifyNoInteractions(cascades);
+        verify(sync).pendingAfter(52L);
+    }
+
+    @Test
+    void deleteMovieSupersedesActiveSyncCascadeOnMovieDeletion() {
+        Document existing = movieDoc(42, "Night Train", List.of("Drama"), stats(0L, 0.0, null));
+        Document activeSync = new Document("_id", "cascade:movie:42")
+                .append("kind", MutationRepository.CASCADE_KIND)
+                .append("action", MutationRepository.ACTION_SYNC);
+        when(tx.get("movies", 42)).thenReturn(existing);
+        when(tx.find(eq("pending_sync"), any())).thenReturn(activeSync);
+        when(tx.enqueue(eq("MOVIE"), any())).thenReturn(53L);
+        when(tx.upsertMovieCascade(42, MutationRepository.ACTION_DELETE)).thenReturn("cascade:movie:42");
+        when(sync.pendingAfter(53L)).thenReturn(false);
+
+        Mutation result = service.deleteMovie(42);
+
+        assertFalse(result.graphPending());
+        verify(tx).delete("movies", 42);
+        verify(tx).upsertMovieCascade(42, MutationRepository.ACTION_DELETE);
+        verify(cascades).drainTask("cascade:movie:42", RatingCascadeService.DEFAULT_INLINE_BATCH_BUDGET);
+    }
+
+    @Test
+    void deleteMovieIsNoOpWhenMovieMissingWithoutCascadeOrOrphans() {
+        when(tx.get("movies", 404)).thenReturn(null);
+        when(tx.find(eq("pending_sync"), any())).thenReturn(null);
+        when(tx.find(eq("ratings"), any())).thenReturn(null);
+
+        Mutation result = service.deleteMovie(404);
+
+        assertFalse(result.graphPending());
+        verify(tx, never()).delete(any(), any());
+        verify(tx, never()).updateMany(any(), any(), any());
+        verify(tx, never()).enqueue(any(), any());
+        verify(tx, never()).upsertMovieCascade(eq(404), any());
+        verifyNoInteractions(cascades, sync);
+    }
+
+    @Test
+    void deleteMovieIdempotentRetryResumesUnfinishedDeleteCascadeWithoutReEnqueueing() {
+        Document activeDelete = new Document("_id", "cascade:movie:42")
+                .append("kind", MutationRepository.CASCADE_KIND)
+                .append("action", MutationRepository.ACTION_DELETE);
+        when(tx.get("movies", 42)).thenReturn(null);
+        when(tx.find(eq("pending_sync"), any())).thenReturn(activeDelete);
+
+        Mutation result = service.deleteMovie(42);
+
+        assertFalse(result.graphPending());
+        verify(tx, never()).delete(any(), any());
+        verify(tx, never()).updateMany(any(), any(), any());
+        verify(tx, never()).enqueue(any(), any());
+        verify(tx, never()).upsertMovieCascade(eq(42), any());
+        verifyNoInteractions(sync);
+        verify(cascades).drainTask("cascade:movie:42", RatingCascadeService.DEFAULT_INLINE_BATCH_BUDGET);
+    }
+
+    @Test
+    void deleteMovieIdempotentRetrySupersedesStaleSyncCascadeAndSchedulesOrphanCleanup() {
+        Document staleSync = new Document("_id", "cascade:movie:42")
+                .append("kind", MutationRepository.CASCADE_KIND)
+                .append("action", MutationRepository.ACTION_SYNC);
+        when(tx.get("movies", 42)).thenReturn(null);
+        when(tx.find(eq("pending_sync"), any())).thenReturn(staleSync);
+        when(tx.upsertMovieCascade(42, MutationRepository.ACTION_DELETE)).thenReturn("cascade:movie:42");
+
+        Mutation staleResult = service.deleteMovie(42);
+        assertFalse(staleResult.graphPending());
+        verify(tx).upsertMovieCascade(42, MutationRepository.ACTION_DELETE);
+        verify(cascades).drainTask("cascade:movie:42", RatingCascadeService.DEFAULT_INLINE_BATCH_BUDGET);
+
+        when(tx.get("movies", 43)).thenReturn(null);
+        when(tx.find(eq("pending_sync"), any())).thenReturn(null);
+        when(tx.find(eq("ratings"), any())).thenReturn(new Document("_id", "u1:43").append("movieId", 43));
+        when(tx.upsertMovieCascade(43, MutationRepository.ACTION_DELETE)).thenReturn("cascade:movie:43");
+
+        Mutation orphanResult = service.deleteMovie(43);
+        assertFalse(orphanResult.graphPending());
+        verify(tx).upsertMovieCascade(43, MutationRepository.ACTION_DELETE);
+        verify(cascades).drainTask("cascade:movie:43", RatingCascadeService.DEFAULT_INLINE_BATCH_BUDGET);
+        verify(tx, never()).enqueue(any(), any());
+        verifyNoInteractions(sync);
+    }
+
+    @Test
+    void deleteMovieStillCompletesWhenPostCommitCascadeDrainFails() {
+        Document existing = movieDoc(42, "Night Train", List.of("Drama"), stats(10L, 40.0, 4.0));
+        when(tx.get("movies", 42)).thenReturn(existing);
+        when(tx.find(eq("pending_sync"), any())).thenReturn(null);
+        when(tx.find(eq("ratings"), any())).thenReturn(new Document("_id", "u1:42").append("movieId", 42));
+        when(tx.enqueue(eq("MOVIE"), any())).thenReturn(55L);
+        when(tx.upsertMovieCascade(42, MutationRepository.ACTION_DELETE)).thenReturn("cascade:movie:42");
+        when(cascades.drainTask("cascade:movie:42", RatingCascadeService.DEFAULT_INLINE_BATCH_BUDGET))
+                .thenThrow(new RuntimeException("transient primary stall"));
+        when(sync.pendingAfter(55L)).thenReturn(true);
+
+        Mutation result = service.deleteMovie(42);
+
+        assertTrue(result.graphPending());
+        verify(sync).pendingAfter(55L);
     }
 
     @Test

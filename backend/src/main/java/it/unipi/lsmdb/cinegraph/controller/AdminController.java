@@ -23,7 +23,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 // Administrator REST endpoints under /api/admin/** (requires ADMIN role via SecurityConfig).
 // Thin controller layer: delegates every operation to AdminService, AccountService, or RatingService.
-// DELETE /api/admin/movies/{id} is deferred to PR 2 alongside X-06 batched deletion.
 @RestController // Exposes every handler's return value directly as JSON
 @RequestMapping("/api/admin")
 public class AdminController {
@@ -47,13 +46,19 @@ public class AdminController {
         return adminService.saveMovie(null, input);
     }
 
-    // Edits an existing movie; rated-movie title/genre rewrites return 409 until PR 2 batching.
+    // Edits an existing movie; rated-movie title/genre rewrites use durable batched cascades.
     @PutMapping("/movies/{id}")
     public MovieResult editMovie(@PathVariable int id, @RequestBody MovieInput input) {
         return adminService.saveMovie(id, input);
     }
 
-    // Edits person metadata; renaming credited people returns 409 until PR 2 batching.
+    // Deletes a movie in MongoDB, queues Neo4j DETACH DELETE, and drains ratings in bounded batches (X-06).
+    @DeleteMapping("/movies/{id}")
+    public Mutation deleteMovie(@PathVariable int id) {
+        return adminService.deleteMovie(id);
+    }
+
+    // Edits person metadata; credited-person renames use durable batched cascades.
     @PutMapping("/people/{id}")
     public PersonResult editPerson(@PathVariable String id, @RequestBody PersonInput input) {
         return adminService.editPerson(id, input);
