@@ -166,6 +166,11 @@ class AdminSeedTests {
     void prodProfileRejectsMissingBlankOrWeakJwtSecretsAndAcceptsValid32ByteSecrets() {
         AccountService accounts = mock(AccountService.class);
         ApplicationContextRunner runner = new ApplicationContextRunner()
+                // Explicit test values must not inherit deployment credentials from CI or the shell.
+                .withInitializer(context -> {
+                    context.getEnvironment().getPropertySources().remove("systemEnvironment");
+                    context.getEnvironment().getPropertySources().remove("systemProperties");
+                })
                 .withUserConfiguration(AdminSeed.class)
                 .withBean(AccountService.class, () -> accounts);
 

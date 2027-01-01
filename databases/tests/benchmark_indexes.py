@@ -344,7 +344,11 @@ def main():
     parser.add_argument("--limit", type=int, default=20)
     parser.add_argument("--warmup", type=int, default=1)
     parser.add_argument("--runs", type=int, default=7)
+    parser.add_argument("--require-full", action="store_true",
+                        help="Fail unless the selected database is the full staging benchmark")
     args = parser.parse_args()
+    if args.runs < 1 or args.warmup < 0:
+        parser.error("--runs must be positive and --warmup non-negative")
 
     mongo_uri = os.environ.get("MONGO_URI")
     if not mongo_uri:
@@ -358,6 +362,12 @@ def main():
         }
         if counts["movies"] == 0 or counts["ratings"] == 0:
             raise SystemExit(f"Database '{db.name}' is empty; load a dataset before benchmarking")
+        if args.require_full and (db.name != "cinegraph_stage_full" or counts["ratings"] < 1_000_000):
+            raise SystemExit("Full-dataset gate requires cinegraph_stage_full with at least 1M ratings")
+        marker = db.import_runs.find_one({"_id": "snapshot"}, {"digest": 1, "state": 1})
+        if args.require_full and (not marker or marker.get("state") != "COMPLETE"):
+            raise SystemExit("Full-dataset benchmark requires a completed import marker")
+
 
         olap_cases = [
             ("Query A (single genre)", "ratings",
@@ -419,6 +429,9 @@ def main():
         is_full_scale = counts["ratings"] >= 1_000_000
         output = {
             "database": db.name,
+            "snapshotDigest": marker.get("digest") if marker else None,
+            "readPreference": db.read_preference.name,
+            "measuredAtUtc": datetime.now(timezone.utc).isoformat(),
             "serverVersion": db.command("buildInfo")["version"],
             "datasetCounts": counts,
             "datasetScope": (

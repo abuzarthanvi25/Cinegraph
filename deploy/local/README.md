@@ -40,3 +40,12 @@ docker compose exec mongo1 mongosh --quiet --eval "rs.status().members.map(m => 
 - To use a different Neo4j password, set `NEO4J_PASSWORD` in your shell before `docker compose up`
   (and before starting the backend). Neo4j only reads it when its data volume is first created,
   so run `docker compose down -v` after changing it.
+
+## Step 6 acceptance
+
+Use the separate Compose project `cinegraph-step6` with a **new synthetic fixture**.
+The production-profile JAR, live Java tests, browser and failure drills are described
+in [TEST_PLAN.md](../../docs/TEST_PLAN.md). On Windows, run
+`powershell -ExecutionPolicy Bypass -File deploy/local/test-step6.ps1` from the repository root.
+Stop other services using the default DB/API ports before starting. Never point the
+mutating scripts at the full project data.

@@ -24,3 +24,6 @@ databases/dataset/.staging/
 
 # JVM attach diagnostics
 .attach_pid*
+
+# Local acceptance-test reports and screenshots
+/test-evidence/

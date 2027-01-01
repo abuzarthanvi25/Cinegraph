@@ -737,7 +737,9 @@ hr {
   background-clip: text; color: transparent; }
 .star-option { position: absolute; inset-block: 0; width: 50%; cursor: pointer; }
 .star-option.left { left: 0; } .star-option.right { right: 0; }
-.star-option input { opacity: 0; position: absolute; inset: 0; margin: 0; height: 100%; cursor: pointer; }
+/* Override the generic text-input padding so the two half-stars never overlap. */
+.star-option input { opacity: 0; position: absolute; inset: 0; margin: 0; padding: 0; border: 0;
+  width: 100%; height: 100%; box-sizing: border-box; cursor: pointer; }
 .star-option:focus-within { outline: 2px solid #bc8621; outline-offset: 1px; border-radius: 3px; }
 .star-rating:disabled .star-option { cursor: not-allowed; }
 .stars output { font-size: 14px; color: var(--muted); margin-left: 8px; }

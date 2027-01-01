@@ -97,7 +97,8 @@ class FrontendControllerTests {
     @AutoConfigureMockMvc
     @TestPropertySource(properties = {
             "cinegraph.jwt.secret=test-secret-with-at-least-thirty-two-bytes!",
-            "cinegraph.jwt.expiration-seconds=900"
+            "cinegraph.jwt.expiration-seconds=900",
+            "spring.web.resources.static-locations=classpath:/__empty-spa-test__/"
     })
     class WhenProductionBuildIsAbsent {
 
