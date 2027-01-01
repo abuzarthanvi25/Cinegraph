@@ -4,7 +4,7 @@ MongoDB is authoritative for account and rating state. Registration, rating edit
 and account deletion write domain data, rating aggregates and an ordered outbox event
 in a single MongoDB transaction (snapshot, primary, majority+journal).
 No distributed two-phase commit is attempted. Neo4j is a derived graph for these entities;
-watchlists in the next step are Neo4j-owned.
+watchlists are Neo4j-owned.
 
 The scheduler retries oldest-first. In a Neo4j transaction, writing the unique SyncCursor
 obtains a lock. Read current MongoDB primary state and MERGE/DELETE the graph entity,
@@ -55,3 +55,11 @@ constraint. Do not offline-reload a database that contains runtime mutations.
 - Repeat on the team's full loaded database before final integration.
 
 These are required integration checks; mocked unit checks are not a substitute.
+
+## Repeatable Step 6 drills
+
+The dedicated fixture runner in `docs/TEST_PLAN.md` includes graph outage and recovery,
+MongoDB primary election and post-election write, duplicate delivery after graph commit,
+and one deliberately invalid synthetic outbox event. The latter is not a real domain repair:
+it verifies parking, skip, subsequent progress and removal only after consistency checks.
+Do not run it against real data. The full-dataset and university VM runs remain separate.

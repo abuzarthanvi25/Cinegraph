@@ -1,0 +1,22 @@
+[Unit]
+Description=CineGraph application
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=cinegraph
+Group=cinegraph
+WorkingDirectory=/opt/cinegraph
+EnvironmentFile=/etc/cinegraph/cinegraph.env
+Environment=SPRING_PROFILES_ACTIVE=prod
+ExecStart=/usr/bin/java -jar /opt/cinegraph/cinegraph.jar
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
